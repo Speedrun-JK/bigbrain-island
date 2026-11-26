@@ -17,7 +17,11 @@ import { buildLandmarks } from './world/builds.js';
 import { makeAssembler } from './world/assemble.js';
 import { setupPicking } from './ui/select.js';
 import { createCard } from './ui/card.js';
-import { playIntro, setupRecordMode } from './director.js';
+import { playIntro } from './director.js';
+import { setupRecordMode } from './record.js';
+import { audio } from './audio/audio.js';
+import { createSplasher } from './world/splash.js';
+import { makeSlotMarker } from './world/slot.js';
 import worldJson from '../world.json';
 
 const params = new URLSearchParams(location.search);
@@ -82,7 +86,8 @@ async function start() {
   const sky = buildSky(scene);
   const terrain = buildTerrain();
   scene.add(terrain);
-  scene.add(buildWater());
+  const water = buildWater();
+  scene.add(water);
   scene.add(buildPathMesh());
   const lighthouse = buildLighthouse();
   scene.add(lighthouse.group);
@@ -91,7 +96,9 @@ async function start() {
   scene.add(clouds.group);
   const floaters = buildFloaters();
   scene.add(floaters.mesh);
-  const landmarks = buildLandmarks(scene, data, { onShadowsDirty: shadowsDirty, hideNewBadge: RECORD });
+  const sfx = (name) => audio.sfx(name);
+  const landmarks = buildLandmarks(scene, data, { onShadowsDirty: shadowsDirty, hideNewBadge: RECORD, sfx });
+  const splasher = createSplasher(scene);
 
   // build-assembly animation controllers (created on demand)
   const assemblers = new Map();
@@ -119,8 +126,19 @@ async function start() {
 
   function select(pick) {
     if (!pick) return card.close();
+    if (pick.type === 'flora') {
+      // little interactions don't open a card
+      if (flora.poke(pick.object, pick.instanceId)) sfx(pick.kind === 'tree' ? 'rustle' : 'pop');
+      if (Math.random() < 0.5) setTimeout(() => sfx('pop'), 180);
+      return;
+    }
+    if (pick.type === 'water') {
+      splasher.splash(pick.point, sfx);
+      return;
+    }
     if (pick.type === 'build') {
       card.showBuild(pick.build);
+      if (pick.build.interact) pick.build.interact();
       rig.flyTo(pick.build.world.clone().add(new THREE.Vector3(0, 1.0, 0)), { distance: 9.5, polar: 1.0, azimuth: frontAzimuth(pick.build) });
     } else if (pick.type === 'soon') {
       const p = PLOTS[pick.plotIndex];
@@ -128,16 +146,19 @@ async function start() {
       rig.flyTo(new THREE.Vector3(p.x, 2.2, p.z), { distance: 12 });
     } else if (pick.type === 'hub') {
       card.showHub();
+      lighthouse.poke();
+      sfx('zap');
       rig.flyTo(lighthouse.focus, { distance: 20 });
     }
     shiftForCard();
   }
 
   if (!RECORD) {
-    setupPicking(renderer.domElement, camera, [...landmarks.hitTargets, hubHit], {
+    setupPicking(renderer.domElement, camera, [...landmarks.hitTargets, hubHit, ...flora.pickables, water.userData.river], {
       onPick: select,
       ground: terrain,
       onDoubleTap(point, target) {
+        if (target && (target.type === 'flora' || target.type === 'water')) return select(target);
         if (target) return select(target);
         card.close();
         if (point) rig.flyTo(point.clone().setY(Math.max(point.y, 1.2)), { distance: 14, polar: 0.95 });
@@ -154,6 +175,29 @@ async function start() {
       rig.goHome();
     });
     document.body.appendChild(home);
+  }
+
+  // --- sound: starts on the first touch/click (browser rule), toggle button remembers the choice ---
+  const unlock = () => audio.unlock();
+  addEventListener('pointerdown', unlock, { passive: true });
+  addEventListener('keydown', unlock);
+  if (!RECORD) {
+    const btn = document.createElement('button');
+    btn.className = 'fab fab-sound';
+    const paint = (on) => {
+      btn.setAttribute('aria-label', on ? 'Mute music' : 'Play music');
+      btn.classList.toggle('off', !on);
+      btn.innerHTML = on
+        ? '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    };
+    paint(audio.enabled);
+    audio.onChange(paint);
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.toggle();
+    });
+    document.body.appendChild(btn);
   }
 
   // --- quality ---
@@ -183,7 +227,9 @@ async function start() {
 
   // --- director: record mode or live-site intro ---
   const newest = data.newestBuilds[0] || null;
-  const recorder = RECORD ? setupRecordMode({ rig, data, getAssembler, setNight }) : null;
+  const recorder = RECORD
+    ? setupRecordMode({ rig, data, getAssembler, setNight, flora, sfx, audio, makeSlot: (plot, reel) => makeSlotMarker(scene, plot, reel) })
+    : null;
 
   // --- loop ---
   const timer = new THREE.Timer();
@@ -192,7 +238,7 @@ async function start() {
   shadowsDirty();
 
   // debug hook (used for testing frame rate etc.)
-  window.__island = { renderer, scene, camera, quality, rig, data, select, getAssembler, setNight, recorder };
+  window.__island = { renderer, scene, camera, quality, rig, data, select, getAssembler, setNight, recorder, flora, audio, landmarks, lighthouse, splasher };
 
   renderer.setAnimationLoop(() => {
     timer.update();
@@ -209,10 +255,12 @@ async function start() {
 
     clouds.update(t);
     floaters.update(t);
-    lighthouse.update(t, night);
+    lighthouse.update(t, night, dt);
+    flora.update(dt);
+    splasher.update(dt);
     landmarks.update(t, night, dt);
     assemblers.forEach((a) => a.update(dt));
-    if (recorder) recorder.update(dt);
+    if (recorder) recorder.update(dt, t);
     rig.update(dt);
     if (!RECORD) quality.tick(dt);
     renderer.render(scene, camera);

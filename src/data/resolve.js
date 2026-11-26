@@ -49,6 +49,7 @@ export function resolveWorld(world, plotCount) {
     comingSoon,
     landmarkCount: builds.length,
     plotsLeft: plotCount - nextPlot,
+    nextPlot: nextPlot < plotCount ? nextPlot : null,
     warnings,
   };
 }

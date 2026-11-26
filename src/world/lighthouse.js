@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Kit } from '../lib/kit.js';
 import { globalUniforms, blobTexture } from '../lib/materials.js';
 import { brainGeometry } from './brain.js';
+import { Burst } from './assemble.js';
 import { GRASS_Y } from './shape.js';
 import { PATH } from './layout.js';
 
@@ -112,16 +113,29 @@ export function buildLighthouse() {
   beam.visible = false;
   group.add(beam);
 
-  function update(t, night) {
+  // tap: the brain zaps (flash, spin, sparkles)
+  const sparks = new Burst(group, { count: 50, color: '#ff8fb8', size: 0.4 });
+  let zap = 9;
+  function poke() {
+    zap = 0;
+    sparks.fire(brain.position.clone(), { spread: 0.8, up: 3.5 });
+  }
+
+  function update(t, night, dt = 0.016) {
+    zap += dt;
+    sparks.update(dt);
+    const z = Math.max(0, 1 - zap / 1.4);
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
-    brainMat.emissiveIntensity = 0.25 + pulse * 0.25 + night * 0.9;
-    brain.rotation.y = t * 0.4;
+    brainMat.emissiveIntensity = 0.25 + pulse * 0.25 + night * 0.9 + z * 2.5;
+    brain.rotation.y = t * 0.4 + (1 - z) * 0 + Math.pow(1 - z, 0.4) * Math.PI * 2 * (zap < 1.4 ? 1 : 0);
+    brain.scale.setScalar(1 + Math.sin(Math.min(zap, 0.6) / 0.6 * Math.PI) * 0.35);
     brain.position.y = topY + 1.0 + Math.sin(t * 1.3) * 0.06;
     halo.material.opacity = 0.25 + pulse * 0.2 + night * 0.45;
-    halo.scale.setScalar(3.6 + pulse * 0.6 + night * 2);
+    halo.scale.setScalar(3.6 + pulse * 0.6 + night * 2 + z * 5);
+    halo.material.opacity = Math.min(1, halo.material.opacity + z * 0.6);
     beam.visible = night > 0.05;
     beam.rotation.y = t * 0.5;
   }
 
-  return { group, update, focus: new THREE.Vector3(0, topY - 1, 0) };
+  return { group, update, poke, focus: new THREE.Vector3(0, topY - 1, 0) };
 }

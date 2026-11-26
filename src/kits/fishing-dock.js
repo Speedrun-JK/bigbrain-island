@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kit } from '../lib/kit.js';
 import { globalUniforms } from '../lib/materials.js';
 import { rng } from '../lib/noise.js';
-import { FONT, roundRect } from '../lib/text.js';
+import { FONT, roundRect, textSprite } from '../lib/text.js';
 import { stickman } from './stickman.js';
 
 const POND = { x: -0.42, z: -0.18, rx: 1.12, rz: 0.92 };
@@ -86,7 +86,7 @@ function dadSign(title) {
   return group;
 }
 
-export function fishingDock(options = {}) {
+export function fishingDock(options = {}, ctx = {}) {
   const r = rng(77);
   const group = new THREE.Group();
   const k = new Kit();
@@ -183,12 +183,28 @@ export function fishingDock(options = {}) {
   );
   k.group({ pos: [CH.x, DECK_Y + 0.02, CH.z], rotY: -Math.PI / 2 }, () => {
     stickman(k, { pose: 'sit', shirt: '#d8453f', hat: 'bucket', hatColor: '#6d8f4e', belly: true, seatY: 0.29, holding: true });
-    // rod: handle at the hands, tip up and out over the water
-    k.cyl('#2b2b2b', 0.03, 0.03, 0.05, 8, { pos: [0, 0.47, 0.27], rot: [Math.PI / 2, 0, 0], base: false });
-    k.limb('#4a2e1a', [0, 0.44, 0.18], [0, 0.5, 0.36], 0.018);
-    k.limb('#3a3a3a', [0, 0.5, 0.36], [0, 1.08, 1.05], 0.008);
   });
-  const tip = new THREE.Vector3(0, 1.08, 1.05).applyMatrix4(dadMat);
+  // rod is its own mesh on a pivot at the hands, so dad can yank it
+  const ROD_PIVOT = new THREE.Vector3(0, 0.47, 0.27);
+  const TIP = new THREE.Vector3(0, 0.61, 0.78); // relative to the pivot
+  const rodK = new Kit();
+  rodK.cyl('#2b2b2b', 0.03, 0.03, 0.05, 8, { rot: [Math.PI / 2, 0, 0], base: false });
+  rodK.limb('#4a2e1a', [0, -0.03, -0.09], [0, 0.03, 0.09], 0.018);
+  rodK.limb('#3a3a3a', [0, 0.03, 0.09], TIP.toArray(), 0.008);
+  const rod = rodK.mesh();
+  const dadFrame = new THREE.Group();
+  dadFrame.position.set(CH.x, DECK_Y + 0.02, CH.z);
+  dadFrame.rotation.y = -Math.PI / 2;
+  const rodPivot = new THREE.Group();
+  rodPivot.position.copy(ROD_PIVOT);
+  rodPivot.add(rod);
+  dadFrame.add(rodPivot);
+  group.add(dadFrame);
+  const X_AXIS = new THREE.Vector3(1, 0, 0);
+  const _tv = new THREE.Vector3();
+  const tipAt = (rot) => _tv.copy(TIP).applyAxisAngle(X_AXIS, rot).add(ROD_PIVOT).applyMatrix4(dadMat);
+  const tip = tipAt(0).clone();
+  const headPos = new THREE.Vector3(0, 0.29 + 0.5 + 0.42, -0.04).applyMatrix4(dadMat);
 
   // lantern post at the dock corner
   k.box('#5e3a1e', 0.05, 0.6, 0.05, { pos: [-0.17, DECK_Y + 0.3, DOCK_Z + DOCK_W / 2 - 0.03] });
@@ -266,15 +282,132 @@ export function fishingDock(options = {}) {
   fishSplash.material = ripple.material.clone();
   group.add(fishSplash);
 
+  // ---- tap interaction: dad reels something in ----
+  const catches = buildCatches();
+  Object.values(catches).forEach((c) => {
+    c.mesh.visible = false;
+    group.add(c.mesh);
+  });
+  const OUTCOMES = [
+    { id: 'fish', text: 'Nice catch!', sfx: 'win' },
+    { id: 'big', text: 'NEW PERSONAL RECORD', sfx: 'win' },
+    { id: 'tiny', text: "He'll grow.", sfx: 'win' },
+    { id: 'boot', text: '...a boot. Again.', sfx: 'fail' },
+    { id: 'duck', text: "That's not a fish", sfx: 'fail' },
+    { id: 'can', text: 'Cleaning the pond!', sfx: 'fail' },
+  ];
+  const bubbles = {};
+  const bubbleFor = (text) => {
+    if (!bubbles[text]) {
+      const sp = textSprite([{ text, size: 44, color: '#1d1b3a' }], { w: 420, h: 110, bg: '#ffffff', radius: 50, stroke: '#1d1b3a' }, 0.42);
+      sp.material.depthTest = false;
+      sp.renderOrder = 10;
+      sp.visible = false;
+      group.add(sp);
+      bubbles[text] = sp;
+    }
+    return bubbles[text];
+  };
+  const bang = textSprite([{ text: '!', size: 90, color: '#e0436a' }], { w: 128, h: 128, bg: '#ffffff', radius: 64, stroke: '#1d1b3a' }, 0.36);
+  bang.material.depthTest = false;
+  bang.renderOrder = 10;
+  bang.visible = false;
+  group.add(bang);
+  let anim = null;
+  let lastOutcome = -1;
+  const sfx = ctx.sfx || (() => {});
+
+  function interact() {
+    if (anim) return;
+    let o;
+    do o = Math.floor(Math.random() * OUTCOMES.length);
+    while (o === lastOutcome);
+    lastOutcome = o;
+    anim = { t: 0, out: OUTCOMES[o], catch: catches[OUTCOMES[o].id], fired: {} };
+    sfx('bite');
+  }
+
   const pts = lineGeo.attributes.position;
+  const hang = new THREE.Vector3(), from = new THREE.Vector3(), lineEnd = new THREE.Vector3();
+  const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   return {
     object: group,
-    update(t) {
+    interact,
+    update(t, night, dt = 0.016) {
+      let rodRot = Math.sin(t * 1.1) * 0.02;
+      let lineFree = true;
       // bobber bob + occasional nibble
       const nibble = Math.max(0, Math.sin(t * 0.9) - 0.92) * 6;
-      const by = WATER_Y + Math.sin(t * 2.4) * 0.012 - nibble * 0.03;
+      let by = WATER_Y + Math.sin(t * 2.4) * 0.012 - nibble * 0.03;
+      bobber.visible = true;
+
+      if (anim) {
+        anim.t += dt;
+        const a = anim.t, c = anim.catch;
+        const once = (key, fn) => {
+          if (!anim.fired[key]) {
+            anim.fired[key] = true;
+            fn();
+          }
+        };
+        if (a < 0.55) {
+          // bite: the bobber gets yanked under
+          by = WATER_Y - Math.abs(Math.sin(a * 18)) * 0.05;
+          bang.visible = true;
+          bang.position.copy(headPos).add(new THREE.Vector3(0, 0.12 + a * 0.2, 0));
+        } else if (a < 1.4) {
+          bang.visible = false;
+          once('yank', () => {
+            sfx('splash');
+            sfx('reel');
+            c.mesh.visible = true;
+          });
+          const u = easeInOut((a - 0.55) / 0.85);
+          rodRot = -0.8 * u;
+          hang.copy(tipAt(rodRot)).add(new THREE.Vector3(0, -0.3, 0));
+          from.set(bobberBase.x, WATER_Y, bobberBase.z);
+          c.mesh.position.lerpVectors(from, hang, u);
+          c.mesh.position.y += Math.sin(u * Math.PI) * 0.15;
+          lineFree = false;
+          bobber.visible = false;
+        } else if (a < 3.7) {
+          once('show', () => {
+            sfx(anim.out.sfx);
+            anim.bubble = bubbleFor(anim.out.text);
+            anim.bubble.visible = true;
+          });
+          rodRot = -0.8 + Math.sin(a * 5) * 0.03;
+          c.mesh.position.copy(tipAt(rodRot)).add(new THREE.Vector3(Math.sin(a * 3) * 0.06, -0.3, 0));
+          c.mesh.rotation.y = Math.sin(a * 2) * 0.6;
+          if (c.wiggle) c.mesh.rotation.x = Math.sin(a * 22) * 0.35;
+          anim.bubble.position.copy(headPos).add(new THREE.Vector3(0, 0.22, 0));
+          lineFree = false;
+          bobber.visible = false;
+        } else if (a < 4.5) {
+          if (anim.bubble) anim.bubble.visible = false;
+          const u = (a - 3.7) / 0.8;
+          rodRot = -0.8 * (1 - easeInOut(u));
+          hang.copy(tipAt(rodRot)).add(new THREE.Vector3(0, -0.3, 0));
+          from.set(bobberBase.x - 0.1, WATER_Y - 0.05, bobberBase.z);
+          c.mesh.position.lerpVectors(hang, from, u);
+          c.mesh.position.y += Math.sin(u * Math.PI) * 0.25;
+          lineFree = false;
+          bobber.visible = u > 0.9;
+          if (u > 0.85) once('drop', () => sfx('splash'));
+        } else {
+          c.mesh.visible = false;
+          c.mesh.rotation.set(0, 0, 0);
+          anim = null;
+        }
+      }
+
+      rodPivot.rotation.x = rodRot;
+      const tp = tipAt(rodRot);
+      pts.setXYZ(0, tp.x, tp.y, tp.z);
       bobber.position.set(bobberBase.x + Math.sin(t * 0.7) * 0.01, by, bobberBase.z);
-      pts.setXYZ(1, bobber.position.x, by + 0.06, bobber.position.z);
+      if (lineFree || !anim) lineEnd.set(bobber.position.x, by + 0.06, bobber.position.z);
+      else lineEnd.copy(anim.catch.mesh.position).add(new THREE.Vector3(0, anim.catch.top, 0));
+      pts.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
       pts.needsUpdate = true;
       const rp = (t * 0.6) % 1;
       ripple.scale.setScalar(1 + rp * 2.5);
@@ -294,5 +427,39 @@ export function fishingDock(options = {}) {
         fishSplash.material.opacity = 0;
       }
     },
+  };
+}
+
+/** Things dad can pull out of the pond. Each hangs below its origin; `top` = where the line attaches. */
+function buildCatches() {
+  const fishOf = (body, fin, s) => {
+    const k = new Kit();
+    k.sphere(body, 0.07, 1, { scale: [0.7, 1.6, 0.9] });
+    k.cone(fin, 0.06, 0.09, 4, { pos: [0, 0.13, 0], base: false });
+    k.sphere('#1d1b3a', 0.012, 0, { pos: [0.03, -0.07, 0.04] });
+    const mesh = k.mesh();
+    mesh.scale.setScalar(s);
+    return { mesh, top: 0.17 * s, wiggle: true };
+  };
+  const boot = new Kit();
+  boot.box('#6b4226', 0.09, 0.16, 0.09, { pos: [0, 0.02, 0] });
+  boot.box('#6b4226', 0.09, 0.07, 0.17, { pos: [0, -0.08, 0.04] });
+  boot.box('#2b1a10', 0.1, 0.02, 0.18, { pos: [0, -0.12, 0.04] });
+  boot.box('#3fae5a', 0.02, 0.06, 0.02, { pos: [0.03, 0.12, 0] });
+  const duck = new Kit();
+  duck.sphere('#ffd23f', 0.08, 1, { pos: [0, -0.06, 0], scale: [1, 0.8, 1.2] });
+  duck.sphere('#ffd23f', 0.05, 1, { pos: [0, 0.03, 0.05] });
+  duck.cone('#ff8a3d', 0.02, 0.05, 6, { pos: [0, 0.025, 0.11], rot: [Math.PI / 2, 0, 0], base: false });
+  duck.sphere('#1d1b3a', 0.01, 0, { pos: [0.025, 0.045, 0.085] });
+  const can = new Kit();
+  can.cyl('#c9ced6', 0.045, 0.045, 0.14, 10, { pos: [0, -0.07, 0], base: false });
+  can.cyl('#e0436a', 0.047, 0.047, 0.07, 10, { pos: [0, -0.07, 0], base: false });
+  return {
+    fish: fishOf('#ff8a3d', '#ff6a1d', 1),
+    big: fishOf('#4f8fd8', '#2f6fb8', 1.9),
+    tiny: fishOf('#ffb84d', '#ff9f1d', 0.55),
+    boot: { mesh: boot.mesh(), top: 0.11 },
+    duck: { mesh: duck.mesh(), top: 0.08 },
+    can: { mesh: can.mesh(), top: 0.0 },
   };
 }

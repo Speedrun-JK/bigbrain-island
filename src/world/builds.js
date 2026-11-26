@@ -82,7 +82,7 @@ function plotTransform(build) {
  * Places every build, the plot pads, coming-soon pads and the "new this Reel" highlight.
  * Returns hit targets for tap-to-select.
  */
-export function buildLandmarks(scene, data, { onShadowsDirty, hideNewBadge = false } = {}) {
+export function buildLandmarks(scene, data, { onShadowsDirty, hideNewBadge = false, sfx = null } = {}) {
   const group = new THREE.Group();
   scene.add(group);
   const updaters = [];
@@ -135,7 +135,8 @@ export function buildLandmarks(scene, data, { onShadowsDirty, hideNewBadge = fal
     const model = String(b.model || 'kit:placeholder');
     if (model.startsWith('kit:')) {
       const builder = KITS[model.slice(4)] || KITS.placeholder;
-      const built = builder(b.options || {}, { build: b });
+      const built = builder(b.options || {}, { build: b, sfx });
+      if (built.interact) b.interact = built.interact;
       holder.add(built.object);
       if (built.update) updaters.push(built.update);
     } else {

@@ -8,7 +8,7 @@ const easeOutBack = (t) => {
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 /** Additive particle bursts (dust when building starts, sparkles when it finishes). */
-class Burst {
+export class Burst {
   constructor(parent, { count = 60, color = '#ffffff', size = 0.35 } = {}) {
     this.n = count;
     this.pos = new Float32Array(count * 3);
@@ -31,7 +31,8 @@ class Burst {
     parent.add(this.points);
     this.t = 99;
   }
-  fire(center, { spread = 1.6, up = 2.2, ring = false } = {}) {
+  fire(center, { spread = 1.6, up = 2.2, ring = false, color = null } = {}) {
+    if (color) this.mat.color.set(color);
     for (let i = 0; i < this.n; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = ring ? spread : Math.random() * spread;

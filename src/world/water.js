@@ -89,7 +89,9 @@ export function buildWater() {
   g.setIndex(idx);
   const river = new THREE.Mesh(g, bindGlobals(riverMaterial(false)));
   river.renderOrder = 1;
+  river.userData.pick = { type: 'water' };
   group.add(river);
+  group.userData.river = river;
 
   // Waterfalls off both ends of the fissure
   const fallMat = bindGlobals(riverMaterial(true));

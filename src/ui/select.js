@@ -15,11 +15,13 @@ export function setupPicking(dom, camera, targets, { onPick, onDoubleTap, ground
     const r = dom.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    ray.camera = camera; // needed if a sprite is ever in the target list
   }
   function pick(x, y) {
     aim(x, y);
     const hit = ray.intersectObjects(targets, false)[0];
-    return hit ? hit.object.userData.pick : null;
+    if (!hit) return null;
+    return { ...hit.object.userData.pick, object: hit.object, instanceId: hit.instanceId, point: hit.point };
   }
   function groundPoint(x, y) {
     aim(x, y);
