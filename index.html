@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#4fa8ff" />
+    <title>BigBrain Island · @BigBrain_Explainer</title>
+    <meta name="description" content="A floating island that grows with every BigBrain_Explainer Reel. Comment on Instagram to choose the next build." />
+    <meta property="og:title" content="BigBrain Island" />
+    <meta property="og:description" content="Every Reel adds a landmark. The most-liked comment decides what gets built next." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="loader" aria-live="polite">
+      <div class="loader-brain" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="72" height="72">
+          <path class="lb-path" d="M32 12c-4-5-13-4-15 2-6 0-9 6-6 11-4 3-4 10 1 12-1 6 5 10 10 8 2 5 8 6 10 2zM32 12c4-5 13-4 15 2 6 0 9 6 6 11 4 3 4 10-1 12 1 6-5 10-10 8-2 5-8 6-10 2z" />
+          <path class="lb-fold" d="M32 12v35M22 22c3 2 4 5 3 8M42 22c-3 2-4 5-3 8M18 36c4 0 6 2 7 5M46 36c-4 0-6 2-7 5" />
+        </svg>
+      </div>
+      <p class="loader-title">BigBrain Island</p>
+      <p class="loader-sub">Growing the island…</p>
+    </div>
+
+    <div id="fallback">
+      <img src="/fallback.svg" alt="Illustration of BigBrain Island, a brain-shaped floating island" />
+      <p>Your browser can't show the 3D island, but here's what it looks like. Try opening this page in Safari or Chrome.</p>
+    </div>
+
+    <noscript><p class="noscript">BigBrain Island needs JavaScript to grow.</p></noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "channel": {
+    "handle": "BigBrain_Explainer",
+    "instagram": "https://www.instagram.com/bigbrain_explainer/"
+  },
+  "comingSoonPlots": 0,
+  "reels": [
+    {
+      "number": 1,
+      "title": "Why your dad has no childhood photos",
+      "date": "2026-10-01",
+      "url": "",
+      "followersGained": 128,
+      "sample": true,
+      "builds": [
+        {
+          "name": "Level 1 Dad's Fishing Dock",
+          "model": "kit:fishing-dock",
+          "options": {
+            "sign": "LEVEL 1 DAD"
+          },
+          "owner": "sample_user_01",
+          "likes": 214,
+          "winningComment": true,
+          "comment": "build a dock where dad goes fishing to avoid the camera"
+        }
+      ]
+    }
+  ]
+}
