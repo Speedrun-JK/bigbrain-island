@@ -268,7 +268,7 @@ async function start() {
       firstFrame = false;
       document.body.classList.add('ready');
       setTimeout(() => document.getElementById('loader')?.remove(), 900);
-      if (!RECORD && newest) playIntro({ rig, newest, assembler: getAssembler(newest), toast });
+      if (!RECORD && newest) playIntro({ rig, newest, assembler: getAssembler(newest), toast, sfx, audio });
     }
   }
 

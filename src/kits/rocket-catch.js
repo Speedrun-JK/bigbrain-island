@@ -194,7 +194,7 @@ export function rocketCatch(options = {}, ctx = {}) {
   // 5.8-6.4 chopsticks close, 6.4-9 "CAUGHT IT!" + engineer celebrates.
   const SEQ = 9;
   let seq = null;
-  let idle = 10; // first automatic launch ~16s after the island loads
+  let idle = -20; // first automatic launch ~46s after load (the new-build intro launches it itself)
   const easeOut = (x) => 1 - Math.pow(1 - x, 3);
   const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
