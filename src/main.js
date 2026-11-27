@@ -26,6 +26,7 @@ import worldJson from '../world.json';
 
 const params = new URLSearchParams(location.search);
 const RECORD = params.has('record');
+const CAPTURE = RECORD && params.has('capture');
 if (RECORD) document.body.classList.add('record'); // before the first resize: the canvas is a 9:16 frame
 
 function webglAvailable() {
@@ -240,10 +241,7 @@ async function start() {
   // debug hook (used for testing frame rate etc.)
   window.__island = { renderer, scene, camera, quality, rig, data, select, getAssembler, setNight, recorder, flora, audio, landmarks, lighthouse, splasher };
 
-  renderer.setAnimationLoop(() => {
-    timer.update();
-    const dt = Math.min(timer.getDelta(), 0.1);
-    const t = timer.getElapsed();
+  function frame(dt, t) {
     globalUniforms.uTime.value = t;
 
     if (night !== nightTarget) {
@@ -271,7 +269,45 @@ async function start() {
       setTimeout(() => document.getElementById('loader')?.remove(), 900);
       if (!RECORD && newest) playIntro({ rig, newest, assembler: getAssembler(newest), toast });
     }
-  });
+  }
+
+  if (CAPTURE && recorder) {
+    // Offline HD capture (scripts/render-reel.mjs): time only moves when step() is called, so every
+    // frame is exact no matter how slow the machine renders. CSS transitions are stepped with it.
+    const FPS = Number(params.get('fps')) || 60;
+    let simT = 0;
+    document.getElementById('loader')?.remove();
+    const cssClock = new WeakMap();
+    const stepCss = () => {
+      for (const a of document.getAnimations()) {
+        const v = (cssClock.get(a) ?? 0) + 1000 / FPS;
+        cssClock.set(a, v);
+        a.pause();
+        a.currentTime = v;
+      }
+    };
+    window.__capture = {
+      fps: FPS,
+      duration: recorder.duration,
+      start() {
+        recorder.start();
+        frame(0, simT);
+        stepCss();
+      },
+      step(n = 1) {
+        for (let i = 0; i < n; i++) {
+          simT += 1 / FPS;
+          frame(1 / FPS, simT);
+          stepCss();
+        }
+      },
+    };
+  } else {
+    renderer.setAnimationLoop(() => {
+      timer.update();
+      frame(Math.min(timer.getDelta(), 0.1), timer.getElapsed());
+    });
+  }
 }
 
 start().catch((e) => {

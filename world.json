@@ -26,6 +26,27 @@
           "comment": "build a dock where dad goes fishing to avoid the camera"
         }
       ]
+    },
+    {
+      "number": 2,
+      "title": "They caught a rocket?!",
+      "date": "2026-11-27",
+      "url": "",
+      "followersGained": 0,
+      "sample": true,
+      "builds": [
+        {
+          "name": "Rocket Catch Tower",
+          "model": "kit:rocket-catch",
+          "options": {
+            "sign": "ASCENDA"
+          },
+          "owner": "sample_user_02",
+          "likes": 0,
+          "winningComment": true,
+          "comment": "build a tower that catches rockets with chopsticks"
+        }
+      ]
     }
   ]
 }

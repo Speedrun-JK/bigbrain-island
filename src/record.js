@@ -72,6 +72,9 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
   const SLOT = params.get('record') === 'slot' || params.has('slot');
   document.body.classList.add('record');
   rig.lock(true);
+  // nothing in a Reel shot is closer than ~5m, so clip props that brush past the lens
+  rig.camera.near = 1.6;
+  rig.camera.updateProjectionMatrix();
   if (params.has('night')) setNight(true);
   if (params.has('nomusic') && audio) audio.setEnabled(false);
 
@@ -90,7 +93,8 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
     winner = data.newestBuilds[0] || null;
     slotPlot = data.nextPlot;
     if (slotPlot != null) slot = makeSlot(slotPlot, lastReel + 1);
-    const slotAz = slot ? frontAz(slot.group.rotation.y, 0.5) : 0;
+    // look at the spot from the island's edge, so the lighthouse is behind it and never between us and it
+    const slotAz = slot ? Math.atan2(slot.world.z, slot.world.x) : 0;
     const slotTarget = slot ? slot.world.clone().add(new THREE.Vector3(0, 1.3, 0)) : HOME;
     let t = 0;
     keys.push({ t: 0, target: HOME, d: wide, pol: 0.97, az: (winner ? frontAz(winner.holder.rotation.y) : slotAz) - 0.9 });
@@ -114,7 +118,12 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
     // travel: rise up a little between the two plots so the move reads as a glide
     const mid = (winner ? winner.world.clone() : HOME.clone()).lerp(slotTarget, 0.5);
     mid.y = 2.2;
-    keys.push({ t: t + 1.8, target: mid, d: 11.5, pol: 0.78, az: (keys[keys.length - 1].az + slotAz) / 2 });
+    if (winner) {
+      // lift up and away from the dock first, so the camera clears lamp posts and trees
+      const lastAz = keys[keys.length - 1].az;
+      keys.push({ t: t + 1.1, target: winner.world.clone().lerp(slotTarget, 0.15).setY(1.6), d: 8.8, pol: 0.7, az: lastAz + 0.15 });
+    }
+    keys.push({ t: t + 2.3, target: mid, d: 11.5, pol: 0.74, az: (keys[keys.length - 1].az + slotAz) / 2 });
     keys.push({ t: t + 3.8, target: slotTarget, d: 9.2, pol: 0.9, az: slotAz - 0.3 });
     const tClear = t + 3.9;
     keys.push({ t: t + 8.6, target: slotTarget, d: 8.6, pol: 0.88, az: slotAz + 0.35 });
@@ -142,8 +151,9 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
     const bT = build ? build.world.clone().add(new THREE.Vector3(0, 1.0, 0)) : HOME;
     keys.push({ t: 0, target: HOME, d: wide, pol: 0.97, az: bAz - 0.9 });
     keys.push({ t: 2.8, target: HOME, d: wide * 0.95, pol: 0.92, az: bAz - 0.55 });
-    keys.push({ t: 5.6, target: bT, d: 6.8, pol: 0.9, az: bAz - 0.2 });
-    keys.push({ t: 11.6, target: bT, d: 7.4, pol: 0.86, az: bAz + 0.45 });
+    // fairly high angle so the camera looks over the trees around the plot instead of through them
+    keys.push({ t: 5.6, target: bT, d: 7.6, pol: 0.74, az: bAz - 0.2 });
+    keys.push({ t: 11.6, target: bT, d: 7.8, pol: 0.78, az: bAz + 0.45 });
     keys.push({ t: 15, target: HOME, d: wide * 1.08, pol: 0.76, az: bAz + 1.1 });
     keys.push({ t: 22, target: HOME, d: wide * 1.08, pol: 0.76, az: bAz + 1.7 });
     if (build) {
@@ -218,6 +228,7 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
   function start() {
     audio && audio.unlock();
     reset();
+    if (params.has('capture')) $('.rec-start').remove();
     t = 0;
     ui.classList.add('running');
   }
@@ -230,6 +241,7 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
 
   return {
     duration: END,
+    start,
     update(dt, time) {
       if (slot) slot.update(time);
       if (t < 0) return pose(0);
