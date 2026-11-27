@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { clearAzimuth } from './core/view.js';
 
 /**
  * RECORD MODE: scripted sequences for screen-recording Reels (9:16 frame, no site UI).
@@ -102,7 +101,7 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
     keys.push({ t: 2.6, target: HOME, d: wide * 0.95, pol: 0.92, az: keys[0].az + 0.35 });
     t = 2.6;
     if (winner) {
-      const wAz = clearAzimuth(winner.world, frontAz(winner.holder.rotation.y, 0.35), 7.5, 0.8);
+      const wAz = frontAz(winner.holder.rotation.y, 0.35) + (winner.view ? winner.view.azOffset + 0.45 - 0.35 : 0);
       const wT = winner.world.clone().add(new THREE.Vector3(0, 0.9, 0));
       keys.push({ t: 5.4, target: wT, d: 6.2, pol: 0.95, az: wAz - 0.25 });
       keys.push({ t: 9.6, target: wT, d: 5.6, pol: 0.98, az: wAz + 0.3 });
@@ -148,7 +147,7 @@ export function setupRecordMode({ rig, data, getAssembler, setNight, flora, make
     const reelNum = Number(params.get('reel')) || lastReel;
     const build = data.builds.find((b) => b.reel.number === reelNum) || data.builds[data.builds.length - 1];
     asm = build && getAssembler(build);
-    const bAz = build ? clearAzimuth(build.world, frontAz(build.holder.rotation.y, 0.5), 7.8, 0.78) : 0;
+    const bAz = build ? frontAz(build.holder.rotation.y, 0.5) + (build.view ? build.view.azOffset + 0.45 - 0.5 : 0) : 0;
     const bT = build ? build.world.clone().add(new THREE.Vector3(0, 1.0, 0)) : HOME;
     keys.push({ t: 0, target: HOME, d: wide, pol: 0.97, az: bAz - 0.9 });
     keys.push({ t: 2.8, target: HOME, d: wide * 0.95, pol: 0.92, az: bAz - 0.55 });

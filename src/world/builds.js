@@ -137,6 +137,7 @@ export function buildLandmarks(scene, data, { onShadowsDirty, hideNewBadge = fal
       const builder = KITS[model.slice(4)] || KITS.placeholder;
       const built = builder(b.options || {}, { build: b, sfx });
       if (built.interact) b.interact = built.interact;
+      if (built.view) b.view = built.view;
       holder.add(built.object);
       if (built.update) updaters.push(built.update);
     } else {

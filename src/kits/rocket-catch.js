@@ -206,6 +206,9 @@ export function rocketCatch(options = {}, ctx = {}) {
   return {
     object: group,
     interact,
+    // its own camera: from the side (so the lighthouse isn't in the way), higher and further back
+    // so the whole launch and catch fits in the shot. azOffset is added to the usual front angle.
+    view: { azOffset: -1.08, intro: { y: 2.6, distance: 13.7, polar: 1.05 }, card: { y: 1.8, distance: 11.5, polar: 0.95 } },
     update(t, night, dt = 0.016) {
       smoke.update(dt);
       let arms = 0, by = REST_Y, fl = 0;

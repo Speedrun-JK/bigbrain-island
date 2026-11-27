@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { clearAzimuth } from './core/view.js';
 import './style.css';
 import { globalUniforms } from './lib/materials.js';
 import { Quality } from './core/quality.js';
@@ -141,7 +140,9 @@ async function start() {
     if (pick.type === 'build') {
       card.showBuild(pick.build);
       if (pick.build.interact) pick.build.interact();
-      rig.flyTo(pick.build.world.clone().add(new THREE.Vector3(0, 1.0, 0)), { distance: 9.5, polar: 1.0, azimuth: clearAzimuth(pick.build.world, frontAzimuth(pick.build), 9.5, 1.0) });
+      const v = pick.build.view; // a build can ask for its own camera (e.g. the tall rocket tower)
+      if (v) rig.flyTo(pick.build.world.clone().add(new THREE.Vector3(0, v.card.y, 0)), { distance: v.card.distance, polar: v.card.polar, azimuth: frontAzimuth(pick.build) + v.azOffset });
+      else rig.flyTo(pick.build.world.clone().add(new THREE.Vector3(0, 1.0, 0)), { distance: 9.5, polar: 1.0, azimuth: frontAzimuth(pick.build) });
     } else if (pick.type === 'soon') {
       const p = PLOTS[pick.plotIndex];
       card.showSoon(pick);

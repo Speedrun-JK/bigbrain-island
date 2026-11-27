@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { clearAzimuth } from './core/view.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = new Intl.NumberFormat('en-US');
@@ -30,10 +29,11 @@ export async function playIntro({ rig, newest, assembler, toast, sfx = () => {},
   if (!force && seen === String(newest.reel.number)) return;
 
   // frame the whole build (tall builds get a wider shot with room above them)
-  const size = new THREE.Box3().setFromObject(newest.holder).getSize(new THREE.Vector3());
-  const h = Math.max(1.5, size.y);
-  const dist = Math.max(10.5, h * 2.8);
-  const target = newest.world.clone().add(new THREE.Vector3(0, Math.max(1.1, h * 0.5), 0));
+  // same shot as always, unless the build asks for its own camera (the rocket tower wants a higher, wider one)
+  const v = newest.view;
+  const shot = v
+    ? { y: v.intro.y, distance: v.intro.distance, polar: v.intro.polar, azimuth: frontAzimuth(newest) + v.azOffset }
+    : { y: 1.1, distance: 10.5, polar: 1.0, azimuth: frontAzimuth(newest) };
 
   assembler.set(0);
   let skipped = false;
@@ -65,7 +65,7 @@ export async function playIntro({ rig, newest, assembler, toast, sfx = () => {},
   if (skipped) return markSeen();
 
   sfx('whoosh');
-  rig.flyTo(target, { distance: dist, polar: 1.08, azimuth: clearAzimuth(newest.world, frontAzimuth(newest), dist, 1.08), duration: 2.2 });
+  rig.flyTo(newest.world.clone().add(new THREE.Vector3(0, shot.y, 0)), { distance: shot.distance, polar: shot.polar, azimuth: shot.azimuth, duration: 2.2 });
   await wait(2300);
   if (skipped) return markSeen();
   // construction sounds while it assembles
