@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clearAzimuth } from './core/view.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = new Intl.NumberFormat('en-US');
@@ -37,7 +38,7 @@ export async function playIntro({ rig, newest, assembler, toast }) {
 
   await wait(1100);
   if (skipped) return markSeen();
-  rig.flyTo(newest.world.clone().add(new THREE.Vector3(0, 1.1, 0)), { distance: 10.5, polar: 1.0, azimuth: frontAzimuth(newest), duration: 2.2 });
+  rig.flyTo(newest.world.clone().add(new THREE.Vector3(0, 1.1, 0)), { distance: 10.5, polar: 1.0, azimuth: clearAzimuth(newest.world, frontAzimuth(newest), 10.5, 1.0), duration: 2.2 });
   await wait(2300);
   if (skipped) return markSeen();
   await assembler.play(3.8);

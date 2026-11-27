@@ -14,7 +14,7 @@ const CATCH_Y = REST_Y + 1.88; // arm height (just under the grid fins)
 const STEEL = '#3a3f4c';
 const ARM_OPEN = 0.5;
 
-/** Original "ASCENDA" logo board. */
+/** Original "SpaceY" logo board. */
 function logoBoard(text, w = 0.86, h = 0.24) {
   const W = 512, H = Math.round((512 * h) / w);
   const c = document.createElement('canvas');
@@ -123,7 +123,7 @@ export function rocketCatch(options = {}, ctx = {}) {
   group.add(body);
 
   // logo on the control room roof
-  const logo = logoBoard(options.sign || 'ASCENDA', 0.62, 0.17);
+  const logo = logoBoard(options.sign || 'SpaceY', 0.62, 0.17);
   logo.position.set(CR.x, 0.72, CR.z + 0.07);
   group.add(logo);
 
@@ -188,7 +188,11 @@ export function rocketCatch(options = {}, ctx = {}) {
   stickman(eK, { pose: 'stand', shirt: '#26365e', hat: 'cap', hatColor: '#ffd23f' });
   const engineer = eK.mesh();
   engineer.position.set(-0.15, 0.1, 0.95);
+  engineer.rotation.order = 'YXZ';
   engineer.rotation.y = 0.45;
+  const FACE_VIEW = 0.45;
+  const FACE_ROCKET = Math.atan2(MOUNT.x - engineer.position.x, MOUNT.z - engineer.position.z);
+  let yaw = FACE_VIEW, pitch = 0;
   group.add(engineer);
 
   // ---- effects ----
@@ -285,6 +289,17 @@ export function rocketCatch(options = {}, ctx = {}) {
         const f = fl * (0.9 + Math.sin(t * 47) * 0.1);
         flame.scale.set(f, f * (1 + Math.sin(t * 31) * 0.12), f);
       }
+      // engineer: glances at the rocket now and then, follows it with his eyes when it flies
+      const glance = !seq && (t % 9) > 5.5 && (t % 9) < 8.2;
+      const watching = !!seq || glance;
+      const yawGoal = watching ? FACE_ROCKET : FACE_VIEW;
+      const flying = by - REST_Y;
+      const pitchGoal = seq ? -Math.min(0.32, 0.08 + Math.max(0, Math.min(flying, 30)) * 0.03) : glance ? -0.1 : 0;
+      const kY = 1 - Math.exp(-dt * 5), kP = 1 - Math.exp(-dt * 4);
+      yaw += (Math.atan2(Math.sin(yawGoal - yaw), Math.cos(yawGoal - yaw))) * kY;
+      pitch += (pitchGoal - pitch) * kP;
+      engineer.rotation.y = yaw + (glance ? Math.sin(t * 2.2) * 0.06 : 0);
+      engineer.rotation.x = pitch;
       engineer.position.y = 0.1 + hop;
     },
   };
