@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { Kit } from '../lib/kit.js';
 import { FONT, roundRect, textSprite } from '../lib/text.js';
 import { Burst } from '../world/assemble.js';
-import { stickman } from './stickman.js';
 
 // Plot-local layout (+z faces the path). Tower on the left, launch mount on the right,
 // the "chopsticks" reach from the tower over the mount and catch the booster.
@@ -183,25 +182,11 @@ export function rocketCatch(options = {}, ctx = {}) {
   flame.visible = false;
   booster.add(flame);
 
-  // ---- engineer NPC (hard hat), standing by the control room ----
-  const eK = new Kit();
-  stickman(eK, { pose: 'stand', shirt: '#26365e', hat: 'cap', hatColor: '#ffd23f' });
-  const engineer = eK.mesh();
-  engineer.position.set(-0.15, 0.1, 0.95);
-  engineer.rotation.order = 'YXZ';
-  engineer.rotation.y = 0.45;
-  const FACE_VIEW = 0.45;
-  const FACE_ROCKET = Math.atan2(MOUNT.x - engineer.position.x, MOUNT.z - engineer.position.z);
-  let yaw = FACE_VIEW, pitch = 0;
-  group.add(engineer);
+  // ---- engineer NPC (hard hat): head and arms move on their own ----
+  const eng = makeEngineer(group, { x: -0.15, z: 0.95, faceView: 0.45, rocket: [MOUNT.x, MOUNT.z] });
 
   // ---- effects ----
   const smoke = new Burst(group, { count: 60, color: '#f3efe6', size: 0.75 });
-  const bubble = textSprite([{ text: 'CAUGHT IT!', size: 46, color: '#1d1b3a' }], { w: 420, h: 110, bg: '#ffffff', radius: 50, stroke: '#1d1b3a' }, 0.42);
-  bubble.material.depthTest = false;
-  bubble.renderOrder = 10;
-  bubble.visible = false;
-  group.add(bubble);
   const smokeAt = new THREE.Vector3(MOUNT.x, 0.15, MOUNT.z);
 
   // ---- launch -> come back -> catch sequence ----
@@ -223,7 +208,7 @@ export function rocketCatch(options = {}, ctx = {}) {
     interact,
     update(t, night, dt = 0.016) {
       smoke.update(dt);
-      let arms = 0, by = REST_Y, fl = 0, hop = 0;
+      let arms = 0, by = REST_Y, fl = 0;
       if (!seq) {
         idle += dt;
         if (idle > 26) interact();
@@ -243,6 +228,7 @@ export function rocketCatch(options = {}, ctx = {}) {
             fl = (a - 0.35) / 0.35;
             once('ignite', () => {
               sfx('whoosh');
+              eng.say(LINES.launch, 1.8);
               smoke.fire(smokeAt, { spread: 2.4, up: 0.9, ring: true });
             });
           }
@@ -259,7 +245,10 @@ export function rocketCatch(options = {}, ctx = {}) {
           const u = (a - 3.0) / 2.8;
           by = REST_Y + (1 - easeOut(u)) * 14;
           fl = u < 0.97 ? 0.8 + Math.sin(a * 40) * 0.1 : 0;
-          once('burn', () => sfx('whoosh'));
+          once('burn', () => {
+            sfx('whoosh');
+            eng.say(LINES.landing, 2.2);
+          });
         } else if (a < 6.4) {
           arms = ARM_OPEN * (1 - easeInOut((a - 5.8) / 0.6));
           once('close', () => {
@@ -269,12 +258,9 @@ export function rocketCatch(options = {}, ctx = {}) {
         } else if (a < SEQ) {
           once('caught', () => {
             sfx('win');
-            bubble.visible = true;
+            eng.say(LINES.caught, 2.4);
           });
-          hop = Math.abs(Math.sin((a - 6.4) * 7)) * 0.12 * Math.max(0, 1 - (a - 6.4) / 2.2);
-          bubble.position.set(engineer.position.x, 1.55 + hop, engineer.position.z);
         } else {
-          bubble.visible = false;
           seq = null;
           idle = 0;
         }
@@ -289,18 +275,175 @@ export function rocketCatch(options = {}, ctx = {}) {
         const f = fl * (0.9 + Math.sin(t * 47) * 0.1);
         flame.scale.set(f, f * (1 + Math.sin(t * 31) * 0.12), f);
       }
-      // engineer: glances at the rocket now and then, follows it with his eyes when it flies
-      const glance = !seq && (t % 9) > 5.5 && (t % 9) < 8.2;
-      const watching = !!seq || glance;
-      const yawGoal = watching ? FACE_ROCKET : FACE_VIEW;
-      const flying = by - REST_Y;
-      const pitchGoal = seq ? -Math.min(0.32, 0.08 + Math.max(0, Math.min(flying, 30)) * 0.03) : glance ? -0.1 : 0;
-      const kY = 1 - Math.exp(-dt * 5), kP = 1 - Math.exp(-dt * 4);
-      yaw += (Math.atan2(Math.sin(yawGoal - yaw), Math.cos(yawGoal - yaw))) * kY;
-      pitch += (pitchGoal - pitch) * kP;
-      engineer.rotation.y = yaw + (glance ? Math.sin(t * 2.2) * 0.06 : 0);
-      engineer.rotation.x = pitch;
-      engineer.position.y = 0.1 + hop;
+      // engineer reacts to whatever the rocket is doing
+      const st = seq ? seq.t : 0;
+      const mode = !seq ? 'idle' : st < 0.7 ? 'launch' : st < 6.4 ? 'watch' : 'cheer';
+      eng.update(t, dt, mode, seq ? st - 6.4 : 0, booster.visible ? by + BOOSTER_H * 0.7 : 14);
     },
   };
+}
+
+const LINES = {
+  launch: ['Liftoff!', '3... 2... 1... GO!', 'Here we go again!', 'Hold my coffee.', 'Send it!'],
+  landing: ['Here it comes!', 'Come on, come on...', 'Steady... steady...', 'Open the chopsticks!'],
+  caught: ['CAUGHT IT!', 'Chopsticks 1, gravity 0', 'Nailed it!', 'Did you SEE that?!', 'Easy. Like sushi.', 'Again! AGAIN!'],
+  idle: ['Why do we even do this?', 'Arms look good.', 'Tower check: OK', 'Is it windy up there?', 'Need more coffee...', 'Wait for it...', 'Looking good, baby.'],
+};
+
+/**
+ * Stickman engineer with a separate head (looks around / up) and arms (point, wave, cheer).
+ * update(t, dt, mode, cheerTime, rocketY): mode = idle | launch | watch | cheer
+ */
+function makeEngineer(parent, { x, z, faceView, rocket }) {
+  const INK = '#26263a', SKIN = '#fbf7ef', SHIRT = '#26365e', HAT = '#ffd23f';
+  const R = 0.022;
+  const root = new THREE.Group();
+  root.position.set(x, 0.1, z);
+  root.rotation.order = 'YXZ';
+  parent.add(root);
+
+  // legs, spine, shirt
+  const bK = new Kit();
+  for (const sx of [-1, 1]) {
+    bK.limb(INK, [sx * 0.03, 0.5, 0], [sx * 0.08, 0.02, 0.02], R);
+    bK.box(INK, 0.06, 0.035, 0.11, { pos: [sx * 0.08, 0.02, 0.05] });
+  }
+  bK.limb(INK, [0, 0.5, 0], [0, 0.9, 0], R * 1.1);
+  bK.cyl(SHIRT, 0.075, 0.09, 0.25, 8, { pos: [0, 0.63, 0] });
+  const torso = bK.mesh();
+  root.add(torso);
+
+  // head on a neck pivot
+  const neck = new THREE.Group();
+  neck.position.set(0, 0.9, 0);
+  neck.rotation.order = 'YXZ';
+  const hK = new Kit();
+  const HY = 0.15;
+  hK.ball(SKIN, 0.11, 14, 10, { pos: [0, HY, 0] });
+  for (const sx of [-1, 1]) hK.sphere(INK, 0.013, 0, { pos: [sx * 0.04, HY + 0.015, 0.1] });
+  hK.add(new THREE.TorusGeometry(0.035, 0.007, 3, 10, Math.PI), INK, { pos: [0, HY - 0.01, 0.1], rot: [0, 0, Math.PI], scale: [1, 0.8, 1] });
+  hK.ball(HAT, 0.11, 10, 6, { pos: [0, HY + 0.06, 0], scale: [1, 0.6, 1] });
+  hK.box(HAT, 0.13, 0.015, 0.1, { pos: [0, HY + 0.06, 0.12] });
+  neck.add(hK.mesh());
+  root.add(neck);
+
+  // arms on shoulder pivots
+  const arms = [-1, 1].map((sx) => {
+    const pv = new THREE.Group();
+    pv.position.set(sx * 0.04, 0.86, 0);
+    const aK = new Kit();
+    aK.limb(INK, [0, 0, 0], [0, -0.33, 0], R);
+    aK.sphere(INK, 0.03, 0, { pos: [0, -0.33, 0] });
+    pv.add(aK.mesh());
+    root.add(pv);
+    return { pv, x: 0, z: sx * 0.3 };
+  });
+
+  // speech bubbles (one sprite per line, made on first use)
+  const bubbles = {};
+  const bubbleFor = (text) => {
+    if (!bubbles[text]) {
+      const w = Math.max(300, 70 + text.length * 25);
+      const sp = textSprite([{ text, size: 44, color: '#1d1b3a' }], { w, h: 110, bg: '#ffffff', radius: 50, stroke: '#1d1b3a' }, 0.36);
+      sp.material.depthTest = false;
+      sp.renderOrder = 10;
+      sp.visible = false;
+      parent.add(sp);
+      bubbles[text] = sp;
+    }
+    return bubbles[text];
+  };
+  let shown = null, shownUntil = 0, now = 0;
+  const last = new Map();
+  function say(list, seconds = 2) {
+    let i;
+    do i = Math.floor(Math.random() * list.length);
+    while (list.length > 1 && i === last.get(list));
+    last.set(list, i);
+    if (shown) shown.visible = false;
+    shown = bubbleFor(list[i]);
+    shown.visible = true;
+    shownUntil = now + seconds;
+  }
+
+  const faceRocket = Math.atan2(rocket[0] - x, rocket[1] - z);
+  const dist = Math.hypot(rocket[0] - x, rocket[1] - z);
+  const S = { yaw: faceView, lean: 0, hy: 0, hp: 0 };
+  const ease = (cur, goal, rate, dt) => cur + (goal - cur) * (1 - Math.exp(-dt * rate));
+  const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+  let wasGlancing = false;
+
+  function update(t, dt, mode, cheerT, rocketY) {
+    now = t;
+    // idle: looks around; every ~9s turns to check on the rocket (and sometimes says something)
+    const phase = t % 9;
+    const glance = mode === 'idle' && phase > 5.2 && phase < 8.0;
+    if (glance && !wasGlancing && Math.random() < 0.5) say(LINES.idle, 2.2);
+    wasGlancing = glance;
+
+    const lookUp = Math.atan2(Math.max(0, rocketY - 1.05), dist); // angle up to the rocket
+    let yaw = faceView;
+    let hy = Math.sin(t * 0.45) * 0.35 + Math.sin(t * 1.3) * 0.08;
+    let hp = Math.sin(t * 0.7) * 0.05;
+    let lean = 0, hop = 0;
+    // arm targets: [x = swing forward (negative), z = raise sideways]
+    let L = [Math.sin(t * 1.1) * 0.05, -0.3];
+    let Rt = [-Math.sin(t * 1.1) * 0.05, 0.3];
+
+    if (glance) {
+      yaw = faceRocket - 0.25;
+      hy = 0.2;
+      hp = -Math.min(1.0, lookUp);
+      Rt = [-2.3, 0.35]; // points up at the booster
+    } else if (mode === 'launch') {
+      yaw = faceRocket;
+      hy = 0;
+      hp = -Math.min(1.0, lookUp);
+      L = [-0.6, -1.2];
+      Rt = [-0.6, 1.2]; // "whoa" hands up
+    } else if (mode === 'watch') {
+      yaw = faceRocket;
+      hy = Math.sin(t * 3) * 0.05;
+      hp = -Math.min(1.05, lookUp);
+      lean = -Math.min(0.12, Math.max(0, lookUp - 0.9) * 0.3); // leans back a touch when it's way up
+      Rt = [-2.6, 0.2]; // shades his eyes
+      L = [0, -0.25];
+    } else if (mode === 'cheer') {
+      const turn = cheerT > 1.2;
+      yaw = turn ? faceView : faceRocket;
+      hy = 0;
+      hp = turn ? -0.1 : -Math.min(1.0, lookUp);
+      const w = Math.sin(t * 13) * 0.3;
+      L = [0, -2.6 - w];
+      Rt = [0, 2.6 + w];
+      hop = Math.abs(Math.sin(cheerT * 7)) * 0.1 * Math.max(0, 1 - cheerT / 2.4);
+    }
+
+    S.yaw += wrap(yaw - S.yaw) * (1 - Math.exp(-dt * 4));
+    S.hy = ease(S.hy, hy, 5, dt);
+    S.hp = ease(S.hp, hp, 6, dt);
+    S.lean = ease(S.lean, lean, 4, dt);
+    root.rotation.y = S.yaw;
+    root.rotation.x = S.lean;
+    root.position.y = 0.1 + hop;
+    neck.rotation.y = S.hy;
+    neck.rotation.x = S.hp;
+    torso.scale.y = 1 + Math.sin(t * 2.1) * 0.01; // breathing
+    arms.forEach((a, i) => {
+      const g = i === 0 ? L : Rt;
+      a.x = ease(a.x, g[0], 7, dt);
+      a.z = ease(a.z, g[1], 7, dt);
+      a.pv.rotation.set(a.x, 0, a.z);
+    });
+
+    if (shown) {
+      shown.position.set(root.position.x, 1.62 + hop, root.position.z);
+      if (t > shownUntil) {
+        shown.visible = false;
+        shown = null;
+      }
+    }
+  }
+
+  return { say, update };
 }
