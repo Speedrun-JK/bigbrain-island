@@ -47,6 +47,27 @@
           "comment": "build a tower that catches rockets with chopsticks"
         }
       ]
+    },
+    {
+      "number": 3,
+      "title": "How to make kebab 😎",
+      "date": "2026-11-30",
+      "url": "",
+      "followersGained": 0,
+      "sample": true,
+      "builds": [
+        {
+          "name": "Kebab Disco",
+          "model": "kit:kebab-disco",
+          "options": {
+            "sign": "KEBAB TIME 😎"
+          },
+          "owner": "sample_user_03",
+          "likes": 0,
+          "winningComment": true,
+          "comment": "build a disco where Claude makes kebab"
+        }
+      ]
     }
   ]
 }
