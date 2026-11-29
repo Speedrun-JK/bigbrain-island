@@ -50,19 +50,19 @@
     },
     {
       "number": 3,
-      "title": "How to make kebab 😎",
+      "title": "Emergency mode -> KEBAB MODE",
       "date": "2026-11-30",
       "url": "",
       "followersGained": 0,
       "sample": true,
       "builds": [
         {
-          "name": "Kebab Disco",
+          "name": "Kebab Time",
           "model": "kit:kebab-disco",
           "options": {
             "sign": "KEBAB TIME 😎"
           },
-          "owner": "sample_user_03",
+          "owner": "ali_mergitt",
           "likes": 0,
           "winningComment": true,
           "comment": "build a disco where Claude makes kebab"
