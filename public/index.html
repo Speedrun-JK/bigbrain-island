@@ -17,7 +17,26 @@
 <body>
 <canvas id="c"></canvas>
 
-<div id="loader"><div class="ld-rocket">🚀</div><div class="ld-title">BUILDING THE ROCKET…</div><div class="ld-bar"><i id="ldfill"></i></div></div>
+<div id="loader">
+  <div class="stars"></div><div class="stars s2"></div>
+  <div class="ld-moon"></div>
+  <div class="ld-ship">
+    <svg viewBox="0 0 120 220" width="96" height="176" aria-hidden="true">
+      <defs><linearGradient id="hb" x1="0" x2="1"><stop offset="0" stop-color="#cfd5df"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#aeb6c4"/></linearGradient>
+      <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".4" stop-color="#ffb23a"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></linearGradient></defs>
+      <path class="flame" d="M44 168 Q60 230 76 168 Z" fill="url(#fl)"/>
+      <path d="M60 6 C82 30 88 70 86 120 L86 160 L34 160 L34 120 C32 70 38 30 60 6 Z" fill="url(#hb)"/>
+      <path d="M34 120 L14 158 L14 170 L34 160 Z M86 120 L106 158 L106 170 L86 160 Z" fill="#ff7a1a"/>
+      <rect x="34" y="62" width="52" height="7" fill="#ff7a1a"/><rect x="34" y="140" width="52" height="5" fill="#1d2230"/>
+      <circle cx="60" cy="92" r="13" fill="#1d2230"/><circle cx="60" cy="92" r="9" fill="#ffb36a"/>
+      <rect x="42" y="160" width="36" height="10" rx="3" fill="#2a2e38"/>
+    </svg>
+  </div>
+  <div class="ld-title">BUILD A ROCKET<br><span>TO THE MOON</span></div>
+  <div class="ld-bar"><i id="ldfill"></i></div>
+  <div class="ld-row"><span id="ldstep">Welding the hull…</span><b id="ldpct">0%</b></div>
+  <div class="ld-tip">Tip: search your @username to find your seat</div>
+</div></div>
 
 <header id="top">
   <div class="brand"><span class="b1">BUILD A ROCKET</span><span class="b2">TO THE MOON</span></div>

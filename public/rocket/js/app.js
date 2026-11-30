@@ -6,14 +6,16 @@ import * as X from './models32.js';
 
 const IG = 'https://www.instagram.com/bigbrain_explainer/';
 const $ = (id) => document.getElementById(id);
-const setLoad = (k) => { $('ldfill').style.width = Math.round(k * 100) + '%'; };
+const STEPS = ['Welding the hull…', 'Installing 5,000 seats…', 'Bolting on the boosters…', 'Firing up the pizza oven…', 'Seating the passengers…', 'Fueling up…', 'Ready for launch!'];
+const setLoad = (k) => { $('ldfill').style.width = Math.round(k * 100) + '%'; $('ldpct').textContent = Math.round(k * 100) + '%'; $('ldstep').textContent = STEPS[Math.min(STEPS.length - 1, Math.floor(k * (STEPS.length - 1)))]; };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 $('igLink').href = $('igLink2').href = IG;
 
 // ---------- renderer ----------
 const canvas = $('c');
 const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const DPR = Math.min(window.devicePixelRatio || 1, 1.75); R.setPixelRatio(DPR);
+const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
+let DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.5); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const cam = new THREE.PerspectiveCamera(45, 1, .3, 60000);
@@ -41,7 +43,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   S.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 48, 24), skyMat()));
   { const tmp = new THREE.Scene(); tmp.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), skyMat())); const gl = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); gl.rotation.x = -Math.PI / 2; gl.position.y = -5; tmp.add(gl); S.environment = pm.fromScene(tmp, .04).texture; }
   S.fog = new THREE.Fog(0xe0b090, 900, 9000);
-  const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
   { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; S.add(sun, sun.target);
   S.add(new THREE.HemisphereLight(0x9fb4e0, 0x8a6b4a, 1.05));
   { const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), MD.M.sand); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; S.add(g);
@@ -57,7 +59,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   X.addBoosters(ROCK); X.addFlaps(ROCK); X.addHeatShield(ROCK);
   const HUB = X.makeCaptainHub(); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
   const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); GAR.door.scale.y = .1;
-  for (let d = 0; d < 10; d += 3) { const l = new THREE.PointLight(0xffe2c0, 50, 16, 1.6); l.position.set(0, 16.4 + Z.Y_PAX0 + d * Z.DECKH + 3.3, 4.5); S.add(l); }
+  S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
   setLoad(.8); await sleep(30);
@@ -65,19 +67,39 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   // ---------- seats ----------
   const NAME = {}, GOLD = new Set(), BYUSER = new Map(); let filled = 0;
   for (const [n, u, g] of data.seats) { if (g) GOLD.add(n); if (u) { NAME[n] = u; BYUSER.set(u.toLowerCase(), n); filled++; } }
-  const POOL = X.makeHeroPool(ROCK, 26);
   const EMPTY = new THREE.Color(0x56637d), FULL = new THREE.Color(0xff8a2a), GC = new THREE.Color(0xfff27a), m4 = new THREE.Matrix4(), s1 = new THREE.Vector3(), cc = new THREE.Color();
   function paintSeats() { for (let i = 0; i < Z.NSEAT; i++) { const n = i + 1; const hid = RU.heroIdx && RU.heroIdx.has(i); const [pp, qq] = RU.base[i]; s1.setScalar(hid ? 1e-4 : 1); m4.compose(pp, qq, s1);
       RU.frames.setMatrixAt(i, m4); RU.cush.setMatrixAt(i, m4); RU.cush.setColorAt(i, GOLD.has(n) ? GC : (NAME[n] ? FULL : EMPTY)); }
     RU.frames.instanceMatrix.needsUpdate = RU.cush.instanceMatrix.needsUpdate = true; RU.cush.instanceColor.needsUpdate = true; }
-  RU.heroAssign([]); paintSeats();
+  paintSeats();
+  // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
+  { const CW = 256, CH = 64, AW = 2048, AH = 2048, PER = (AW / CW) * (AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
+    const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
+    for (let a0 = 0; a0 < list.length; a0 += PER) { const chunk = list.slice(a0, a0 + PER); const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center';
+      const pos = [], uv = [], idx = [];
+      chunk.forEach((n, k) => { const cx = (k % (AW / CW)) * CW, cy = Math.floor(k / (AW / CW)) * CH; const gold = GOLD.has(n);
+        g.fillStyle = gold ? '#e2a21a' : '#1b2130'; g.fillRect(cx, cy, CW, CH); g.strokeStyle = gold ? '#7a4a00' : '#ff8a2a'; g.lineWidth = 5; g.strokeRect(cx + 3, cy + 3, CW - 6, CH - 6);
+        g.font = '17px Anton, Impact, sans-serif'; g.fillStyle = gold ? '#3a2000' : '#ff9a3a'; g.fillText((gold ? '★ ' : '') + 'SEAT #' + String(n).padStart(4, '0'), cx + CW / 2, cy + 22);
+        let fs = 28; const nm = '@' + NAME[n]; g.font = fs + 'px Anton, Impact, sans-serif'; while (g.measureText(nm).width > CW - 16 && fs > 12) { fs--; g.font = fs + 'px Anton, Impact, sans-serif'; }
+        g.fillStyle = gold ? '#2a1600' : '#ffffff'; g.fillText(nm, cx + CW / 2, cy + 54);
+        const u0 = cx / AW, u1 = (cx + CW) / AW, v0 = 1 - (cy + CH) / AH, v1 = 1 - cy / AH; const [pp, qq] = RU.base[n - 1];
+        for (const [px, py, pz, w, h, rot] of plateQ) { const base = pos.length / 3; ry.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+          for (const [dx, dy, uu, vv] of [[-w / 2, -h / 2, u0, v0], [w / 2, -h / 2, u1, v0], [w / 2, h / 2, u1, v1], [-w / 2, h / 2, u0, v1]]) {
+            v.set(dx, dy, 0).applyQuaternion(ry).add(new THREE.Vector3(px, py, pz)).applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t })); ROCK.add(mesh); }
+  }
+  // ---------- performance: drop extra lights, small shadow casters ----------
+  RU.frames.castShadow = RU.cush.castShadow = false; RU.frames.receiveShadow = RU.cush.receiveShadow = false;
+  { const kill = []; S.traverse(o => { if (o.isPointLight || o.isSpotLight) kill.push(o); }); kill.forEach(o => o.parent && o.parent.remove(o)); }
+  ROCK.traverse(o => { if (o.isMesh && o !== RU.frames && o !== RU.cush) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.5) o.castShadow = false; } });
   // highlight marker
   const MK = new THREE.Group(); ROCK.add(MK); MK.visible = false;
   const ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: .9, depthWrite: false }); const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; MK.add(ring);
   const beamM = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 3.6, 24, 1, true), beamM); beam.position.y = 1.8; MK.add(beam);
+  
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(.16, .34, 16), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a10, emissiveIntensity: .8 })); arrow.rotation.x = Math.PI; MK.add(arrow);
-  const spot = new THREE.PointLight(0xffc890, 6, 4, 1.5); spot.position.y = 2.2; MK.add(spot);
 
   // ---------- stats ----------
   $('stEp').textContent = 'EP. ' + data.episode; $('stSeats').textContent = filled.toLocaleString() + ' / 5,000'; $('barSeats').style.width = (filled / 50) + '%';
@@ -94,14 +116,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   function seatView(n) { const i = n - 1, s = RU.layout[i]; const [pp] = RU.base[i]; const W = new THREE.Vector3(pp.x, pp.y + 16.4, pp.z); const o = new THREE.Vector3(Math.sin(s.a), 0, Math.cos(s.a));
     const aa = Math.atan2(Math.sin(s.a), Math.cos(s.a)); const inCut = Math.abs(aa) < Z.CUT / 2 - .06 && s.r > 8.5;
     let P, G; if (inCut) { P = W.clone().addScaledVector(o, 4.4).add(new THREE.Vector3(0, 2.6, 0)); G = W.clone().add(new THREE.Vector3(0, 1.1, 0)); }
-    else if (s.r > 6.5) { P = W.clone().addScaledVector(o, -3.6).add(new THREE.Vector3(0, 2.9, 0)); G = W.clone().add(new THREE.Vector3(0, .9, 0)); }
-    else { P = W.clone().addScaledVector(o, 2.5).add(new THREE.Vector3(0, 2.9, 0)); G = W.clone().add(new THREE.Vector3(0, 1.15, 0)); }
+    else if (s.r > 8.5) { P = W.clone().addScaledVector(o, -1.8).add(new THREE.Vector3(0, 2.5, 0)); G = W.clone().add(new THREE.Vector3(0, .95, 0)); }
+    else { const d = Math.min(2.0, 9.25 - s.r); P = W.clone().addScaledVector(o, d).add(new THREE.Vector3(0, 2.6, 0)); G = W.clone().add(new THREE.Vector3(0, 1.15, 0)); }
     if (innerWidth / innerHeight < .8) G.y += .55;
     return { P, G, W }; }
-  function select(n) { sel = n; const i = n - 1; const ring0 = RU.layout[i]; // heroes: this seat + neighbours in same ring & deck
-    const same = []; for (let j = 0; j < Z.NSEAT; j++) { const L = RU.layout[j]; if (L.deck === ring0.deck && L.r === ring0.r) same.push(j); }
-    const k = same.indexOf(i); const list = []; for (let d = -12; d <= 12; d++) { const j = same[(k + d + same.length) % same.length]; const m = j + 1; if (!list.some(o => o.i === j)) list.push({ i: j, name: NAME[m] || 'EMPTY', gold: GOLD.has(m), reserved: GOLD.has(m) && !NAME[m] }); }
-    RU.heroAssign(list); paintSeats();
+  function select(n) { if (sel) paintSeats(); sel = n; const i = n - 1; const ring0 = RU.layout[i];
     const [pp, qq] = RU.base[i]; MK.position.copy(pp); MK.quaternion.copy(qq); MK.visible = true; const g = GOLD.has(n); ringM.color.set(g ? 0xffd23a : 0xff8a2a); arrow.material.color.set(g ? 0xffd23a : 0xff8a2a);
     const v = seatView(n); flyTo(v.P, v.G, 2.2);
     // card
@@ -113,7 +132,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   }
   function confetti() { for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = ['#ffd23a', '#ff8a2a', '#fff0b0', '#e2a21a'][i % 4];
     d.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; d.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
-  function backToRocket() { sel = null; MK.visible = false; RU.heroAssign([]); paintSeats(); $('card').classList.add('hidden'); $('tag').classList.add('hidden');
+  function backToRocket() { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); $('tag').classList.add('hidden');
     const t = (performance.now() - T0) / 1000; const p = tourPose(t); flyTo(p.p, p.g, 1.8); fly.after = 'tour'; history.replaceState(null, '', location.pathname); }
   $('cardX').onclick = backToRocket; $('tour').onclick = backToRocket;
   $('share').onclick = async () => { const url = location.origin + location.pathname + '?u=' + encodeURIComponent(NAME[sel]); const txt = `I'm on the rocket to the Moon 🚀 Seat #${sel}`;
@@ -136,16 +155,18 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
 
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
+  let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
+    if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
     FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
-    if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 2.1 + .15 * Math.sin(t * 3); arrow.rotation.y = t * 2; beamM.opacity = .14 + .1 * k; }
+    if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, cc.setRGB(1, .55 + .45 * k, .2 + .6 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
       const mid = fly.p0.clone().lerp(fly.p1, e); const lift = Math.sin(Math.PI * e) * Math.min(25, fly.p0.distanceTo(fly.p1) * .15); mid.y += lift;
       cam.position.copy(mid); controls.target.copy(fly.g0.clone().lerp(fly.g1, e));
       if (k >= 1) { mode = fly.after || 'free'; fly = null; controls.enabled = true; } }
     controls.update(); R.render(S, cam);
-    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.55, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
+    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.3, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     requestAnimationFrame(loop); }
   setLoad(1); R.compile(S, cam); loop();
