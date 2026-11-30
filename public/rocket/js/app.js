@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as MD from './models24.js';
 import * as Z from './models31.js';
 import * as X from './models32.js';
+import * as Q from './models33.js';
 
 const IG = 'https://www.instagram.com/bigbrain_explainer/';
 const $ = (id) => document.getElementById(id);
@@ -57,8 +58,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   setLoad(.65); await sleep(30);
   // upgrades (all built)
   const BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
-  const HUB = X.makeCaptainHub(); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
+  const HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
   const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); RU.plume.userData.set(0, 0); BOOST.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); MD.M.bellIn.emissiveIntensity = 0; GAR.door.scale.y = .1;
+  const ARC = Q.addArcadeBalcony(ROCK), CIN = Q.addCinemaBalcony(ROCK);
+  const DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
+  const SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
+  const TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -167,6 +172,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'CAR GARAGE', icon: '🚗', by: ['sere.ne_x.o', 'shaswanth._m'], objs: [GAR.deck], pin: () => GAR.deck },
     { name: 'PILOT SEAT + LIFE SUPPORT', icon: '🧑‍✈️', by: ['_patrick._24', 'morkor_124', 'imroo566'], objs: [HUB], pin: () => HUB },
     { name: 'HEAT SHIELD', icon: '🛡️', by: ['imroo566'], objs: [SHIELD], pin: () => SHIELD, back: true },
+    { name: 'CO-PILOT SEAT', icon: '🧑‍✈️', by: ['chinmaygehlot', 'nayuns_jasper'], objs: [HUB.userData.copilot], pin: () => HUB.userData.copilot },
+    { name: 'ARCADE + GAMING LOUNGE', icon: '🕹️', by: ['reighn_dominique', 'pr1tvm_ambasta'], objs: [ARC.deck], pin: () => ARC.deck },
+    { name: 'MOVIE THEATER', icon: '🎬', by: ['jimmy.maritz1'], objs: [CIN.deck], pin: () => CIN.deck },
+    { name: 'DONUT STAND', icon: '🍩', by: ['unbothered_aru2513'], objs: [DON], pin: () => DON },
+    { name: 'SOLAR PANELS', icon: '☀️', by: ['its_gi.an'], objs: SOLAR.wings.map(w => w.root), pin: () => SOLAR.wings[0].root },
+    { name: 'ASTEROID DEFENSE TURRET', icon: '☄️', by: ['mxjhail.1', 'satturn_0211'], objs: [TUR], pin: () => TUR },
     { name: 'FLAPS', icon: '🪽', by: ['sariya._.lux'], objs: FLAPS, pin: () => FLAPS[0] },
   ];
   const box = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
@@ -206,7 +217,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); TUR.userData.dish.rotation.y = t * 1.5; if (((t * 12) | 0) !== loop.f) { loop.f = (t * 12) | 0; CIN.screenTex.userData.draw(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, cc.setRGB(1, .55 + .45 * k, .2 + .6 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);

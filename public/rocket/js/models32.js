@@ -122,17 +122,19 @@ export function addHeatShield(rocket) { const g = new THREE.Group();
 // ---------- captain hub (pilot seat + life support) on top of the core ----------
 function captainPlate() { const [c, g] = cv(512, 192); g.fillStyle = '#10161f'; g.fillRect(0, 0, 512, 192); g.strokeStyle = '#ffc23a'; g.lineWidth = 10; g.strokeRect(6, 6, 500, 180);
   g.textAlign = 'center'; g.font = '64px Anton, Impact, sans-serif'; g.fillStyle = '#ffc23a'; g.fillText('★ CAPTAIN ★', 256, 80); g.font = '60px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('@_patrick._24', 256, 160); return tex(c); }
+function copilotPlate() { const [c, g] = cv(512, 192); g.fillStyle = '#10161f'; g.fillRect(0, 0, 512, 192); g.strokeStyle = '#7fd6ff'; g.lineWidth = 10; g.strokeRect(6, 6, 500, 180);
+  g.textAlign = 'center'; g.font = '62px Anton, Impact, sans-serif'; g.fillStyle = '#7fd6ff'; g.fillText('CO-PILOT', 256, 80); g.font = '56px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('@chinmaygehlot', 256, 158); return tex(c); }
 function rshape(w, h, r) { const s = new THREE.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
   s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return s; }
 function rbox(w, h, d, r) { const g = new THREE.ExtrudeGeometry(rshape(w, h, Math.min(r, w / 2 - .01, h / 2 - .01)), { depth: Math.max(.01, d - 2 * r * .6), bevelEnabled: true, bevelSize: r * .6, bevelThickness: r * .6, bevelSegments: 4, curveSegments: 8 });
   g.translate(0, 0, -(d - 2 * r * .6) / 2); return g; }
 function holoTex() { const [c, g] = cv(1024, 384); g.fillStyle = 'rgba(4,20,32,.92)'; g.fillRect(0, 0, 1024, 384); g.strokeStyle = '#2fe0ff'; g.lineWidth = 3; g.strokeRect(6, 6, 1012, 372);
   g.globalAlpha = .25; for (let x = 0; x < 1024; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 384); g.stroke(); } g.globalAlpha = 1;
-  g.strokeStyle = '#ffb23a'; g.lineWidth = 5; g.beginPath(); g.arc(200, 210, 120, Math.PI * .8, Math.PI * 2.2); g.stroke(); g.fillStyle = '#ffb23a'; g.font = '64px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('1.3%', 200, 230);
+  g.strokeStyle = '#ffb23a'; g.lineWidth = 5; g.beginPath(); g.arc(200, 210, 120, Math.PI * .8, Math.PI * 2.2); g.stroke(); g.fillStyle = '#ffb23a'; g.font = '64px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('3.4%', 200, 230);
   g.font = '28px Anton, Impact, sans-serif'; g.fillStyle = '#9fe8ff'; g.fillText('TO THE MOON', 200, 275);
   g.textAlign = 'left'; g.font = '40px Anton, Impact, sans-serif'; g.fillStyle = '#ffffff'; g.fillText('CAPTAIN  @_patrick._24', 380, 90); g.fillStyle = '#7dffb0'; g.fillText('O2  98%   LIFE SUPPORT OK', 380, 160);
-  g.fillStyle = '#ff9a3a'; g.fillText('SEATS 345 / 5000', 380, 230); g.fillStyle = '#9fe8ff'; g.fillText('FUEL 500 L   ALT 0 KM', 380, 300); return tex(c); }
-export function makeCaptainHub() { const G = new THREE.Group();
+  g.fillStyle = '#ff9a3a'; g.fillText('SEATS 857 / 5000', 380, 230); g.fillStyle = '#9fe8ff'; g.fillText('FUEL 1,300 L   ALT 0 KM', 380, 300); return tex(c); }
+export function makeCaptainHub(opts = {}) { const G = new THREE.Group();
   const gun = new THREE.MeshPhysicalMaterial({ color: 0x2b3038, metalness: .85, roughness: .32, clearcoat: .6 }), shell = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f9, roughness: .25, metalness: .1, clearcoat: 1, clearcoatRoughness: .08 });
   const cushion = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: .85 }), accent = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a00, emissiveIntensity: .5, roughness: .4 });
   const cyan = new THREE.MeshStandardMaterial({ color: 0x9ff4ff, emissive: 0x2fe0ff, emissiveIntensity: 1.6 });
@@ -144,7 +146,7 @@ export function makeCaptainHub() { const G = new THREE.Group();
   const arch = new THREE.TorusGeometry(2.2, .09, 12, 64, Math.PI); arch.rotateY(Math.PI); arch.translate(0, .36, -.35); G.add(M_(arch, shell));
   const archL = new THREE.TorusGeometry(2.2, .025, 6, 64, Math.PI); archL.rotateY(Math.PI); archL.translate(0, .36, -.26); G.add(new THREE.Mesh(archL, cyan));
   // captain chair: pedestal + sculpted shell + cushions + wings + armrest panels
-  const ch = new THREE.Group(); ch.position.set(0, .36, -.15); G.add(ch);
+  const buildChair = (plateT) => { const ch = new THREE.Group();
   ch.add(M_(new THREE.CylinderGeometry(.16, .34, .55, 24).translate(0, .28, 0), gun)); ch.add(new THREE.Mesh(new THREE.TorusGeometry(.2, .02, 6, 24).rotateX(Math.PI / 2).translate(0, .45, 0), cyan));
   const seat = rbox(.9, .14, .85, .07); seat.translate(0, .64, .05); ch.add(M_(seat, shell));
   const sc = rbox(.74, .09, .72, .045); sc.translate(0, .74, .07); ch.add(M_(sc, cushion));
@@ -157,8 +159,11 @@ export function makeCaptainHub() { const G = new THREE.Group();
     const joy = new THREE.Group(); joy.position.set(sx * .52, 1.04, .36); joy.add(M_(cylAt(0, .09, 0, .02, .025, .18, 12), gun)); joy.add(M_(new THREE.SphereGeometry(.045, 16, 10).translate(0, .2, 0), accent)); ch.add(joy); }
   const bk = new THREE.Group(); bk.position.set(0, 1.32, -.42); bk.rotation.x = -.22; ch.add(bk); // frame of the backrest (tilted)
   const stripe = new THREE.Mesh(new THREE.PlaneGeometry(.05, .5), accent); stripe.position.set(0, -.28, -.078); stripe.rotation.y = Math.PI; bk.add(stripe);
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.62, .23), new THREE.MeshStandardMaterial({ map: captainPlate(), emissive: 0xffffff, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 })); pl.material.emissiveMap = pl.material.map;
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.62, .23), new THREE.MeshStandardMaterial({ map: plateT, emissive: 0xffffff, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 })); pl.material.emissiveMap = pl.material.map;
   pl.position.set(0, .22, -.08); pl.rotation.y = Math.PI; bk.add(pl);
+  return ch; };
+  const cap = buildChair(captainPlate()); cap.position.set(opts.copilot ? -.62 : 0, .36, -.15); G.add(cap); G.userData.captain = cap;
+  if (opts.copilot) { const co = buildChair(copilotPlate()); co.scale.setScalar(.92); co.position.set(.74, .36, -.05); co.rotation.y = -.1; G.add(co); G.userData.copilot = co; }
   // curved console with three curved holo screens
   const desk = new THREE.Shape(); desk.absarc(0, 0, 1.55, Math.PI * .2, Math.PI * .8, false); desk.absarc(0, 0, 1.15, Math.PI * .8, Math.PI * .2, true); desk.closePath();
   const dg = new THREE.ExtrudeGeometry(desk, { depth: .12, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 32 }); dg.rotateX(Math.PI / 2); dg.translate(0, 1.05, -.1); G.add(M_(dg, shell));
@@ -371,3 +376,5 @@ export function holoBlaster() { const p = [boxAt(0, 0, 0, 6, 1.6, 1.4), boxAt(3.
   p[4].rotateZ(Math.PI / 2); const geo = merge(p); const g = new THREE.Group(); const m = new THREE.Mesh(geo, Z.MM.holo.clone()); m.material.color.set(0xff5a5a); g.add(m);
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), Z.MM.holoLine.clone()); e.material.color.set(0xffa0a0); g.add(e);
   g.userData.setA = (a) => { g.visible = a > .01; m.material.opacity = .35 * a; e.material.opacity = .9 * a; }; return g; }
+
+export { cv, tex, M_, rbox, rshape, balcony, signTex, initSM, SM, captainPlate };
