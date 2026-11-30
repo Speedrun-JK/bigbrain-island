@@ -8,25 +8,32 @@ import * as Q from './models33.js';
 const IG = 'https://www.instagram.com/bigbrain_explainer/';
 const $ = (id) => document.getElementById(id);
 const STEPS = ['Welding the hull…', 'Installing 5,000 seats…', 'Bolting on the boosters…', 'Firing up the pizza oven…', 'Seating the passengers…', 'Fueling up…', 'Ready for launch!'];
-const setLoad = (k) => { $('ldfill').style.width = Math.round(k * 100) + '%'; $('ldpct').textContent = Math.round(k * 100) + '%'; $('ldstep').textContent = STEPS[Math.min(STEPS.length - 1, Math.floor(k * (STEPS.length - 1)))]; };
+let ldT = 0, ldV = 0, ldDone = false;
+const setLoad = (k) => { ldT = Math.max(ldT, k); };
+(function ldTick() { if (ldDone) return; const cap = ldT >= 1 ? 1 : Math.min(.97, ldT + .12); ldV += ((ldT >= 1 ? 1 : cap) - ldV) * (ldV < ldT ? .3 : .012); const k = Math.min(1, ldV);
+  const el = $('ldfill'); if (el) { el.style.width = (k * 100).toFixed(1) + '%'; $('ldpct').textContent = Math.round(k * 100) + '%'; $('ldrk').style.left = (k * 100).toFixed(1) + '%'; const st = STEPS[Math.min(STEPS.length - 1, Math.floor(k * (STEPS.length - 1)))]; if ($('ldstep').textContent !== st) $('ldstep').textContent = st; }
+  requestAnimationFrame(ldTick); })();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 $('igLink').href = $('igLink2').href = IG;
 
 // ---------- renderer ----------
 const canvas = $('c');
-const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
-let DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.5); R.setPixelRatio(DPR);
+let CRASHED = false; try { CRASHED = sessionStorage.getItem('rk_loading') === '1'; sessionStorage.setItem('rk_loading', '1'); } catch (e) {}
+const ULTRA = CRASHED; // last load never finished (tab ran out of memory) -> lightest mode
+const MAXT = ULTRA ? 512 : (MOBILE ? 1024 : 8192);
+const R = new THREE.WebGLRenderer({ canvas, antialias: !ULTRA, powerPreference: 'high-performance' });
+let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.25 : 1.5)); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
-R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.shadowMap.enabled = !ULTRA; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const cam = new THREE.PerspectiveCamera(45, 1, .5, 40000);
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < .8 ? 55 : 42; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 1.5; controls.maxDistance = 260; controls.enablePan = false;
 
 (async () => {
-  await Promise.race([document.fonts.load('64px Anton'), sleep(2500)]); setLoad(.15);
-  const data = await (await fetch('./data/seats.json', { cache: 'no-store' })).json(); setLoad(.25);
+  const [, data] = await Promise.all([Promise.race([document.fonts.load('64px Anton'), sleep(1200)]), fetch('./data/seats.json', { cache: 'no-store' }).then(r => r.json())]); setLoad(.25);
+  { const f = data.seats.filter(x => x[1]).length; const e = $('ldstats'); if (e) e.innerHTML = '<b>' + f.toLocaleString() + '</b> / 5,000 seats · <b>' + data.fuel.toLocaleString() + ' L</b> fuel'; }
   await sleep(30);
   Z.initMat(); X.initMat2(); setLoad(.4); await sleep(30);
 
@@ -94,7 +101,13 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
-  setLoad(.8); await sleep(30);
+  setLoad(.8); await sleep(16);
+  // ---------- phones: shrink big canvas textures so the tab doesn't run out of memory ----------
+  if (MAXT < 8192) { const seen = new Set(); const shrink = (t) => { if (!t || seen.has(t)) return; seen.add(t); const im = t.image; if (!im || !im.width || !(im instanceof HTMLCanvasElement || im instanceof HTMLImageElement)) return;
+      const sc = MAXT / Math.max(im.width, im.height); if (sc >= 1) return; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const upd = t.userData && t.userData.draw; t.image = c; t.needsUpdate = true; if (upd) t.userData.draw = () => {}; };
+    S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'clearcoatNormalMap'].forEach(k => shrink(m[k]))); }); }
+  await sleep(16);
 
   // ---------- seats ----------
   const NAME = {}, GOLD = new Set(), BYUSER = new Map(); let filled = 0;
@@ -107,7 +120,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const PLATES = [];
   // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
   try { await document.fonts.load('48px Anton'); } catch (e) {}
-  { const CW = MOBILE ? 192 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
+  { const CW = MOBILE ? 128 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
     const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
     for (let a0 = 0; a0 < list.length; a0 += PER) { const chunk = list.slice(a0, a0 + PER); const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center';
       const pos = [], uv = [], idx = [];
@@ -257,8 +270,9 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
     requestAnimationFrame(loop); }
-  setLoad(1); R.compile(S, cam); loop();
-  setTimeout(() => $('loader').classList.add('done'), 250); setTimeout(() => toast('Tip: tap any upgrade to see who suggested it'), 2500);
+  window.__dbg = { S, R }; setLoad(.95); await sleep(16); try { if (R.compileAsync) await Promise.race([R.compileAsync(S, cam), sleep(6000)]); else R.compile(S, cam); } catch (e) {} setLoad(1); loop();
+  setTimeout(() => { try { sessionStorage.removeItem('rk_loading'); } catch (e) {} }, 4000);
+  setTimeout(() => { ldV = 1; $('ldfill').style.width = '100%'; $('ldpct').textContent = '100%'; $('ldrk').style.left = '100%'; $('ldstep').textContent = STEPS[STEPS.length - 1]; $('loader').classList.add('launch'); setTimeout(() => { $('loader').classList.add('done'); ldDone = true; }, 650); }, 380); setTimeout(() => toast('Tip: tap any upgrade to see who suggested it'), 2500);
   const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
   { const cq = (sp.get('cam') || '').split(',').map(Number); if (cq.length === 6 && cq.every(Number.isFinite)) { mode = 'free'; cam.position.set(cq[0], cq[1], cq[2]); controls.target.set(cq[3], cq[4], cq[5]); } }
   window.__ready = true;
