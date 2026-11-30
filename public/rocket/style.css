@@ -142,3 +142,31 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 @keyframes puff { from { opacity: .9; transform: translateY(-14px) scale(.4); } to { opacity: 0; transform: translateY(10px) scale(1.6); } }
 #loader.launch .ld-ship { animation: blastoff .65s cubic-bezier(.55, 0, .9, .4) forwards; }
 @keyframes blastoff { to { transform: translateY(-120vh); } }
+
+.ig i, .island i, #home i { font-style: normal; }
+.ig i { display: none; }
+/* ---------- phones: compact, nothing on top of anything ---------- */
+@media (max-width: 700px), (pointer: coarse) and (max-width: 1000px) {
+  #top { padding: max(8px, env(safe-area-inset-top)) 60px 6px; gap: 5px; }
+  .brand .b1 { font-size: 15px; } .brand .b2 { font-size: 20px; }
+  .stats { gap: 5px; } .stat { padding: 3px 8px; min-width: 0; border-radius: 10px; } .stat span { font-size: 8px; letter-spacing: 1px; } .stat b { font-size: 14px; } .bar { height: 3px; margin-top: 2px; }
+  /* small round buttons in the top corners */
+  #home { top: calc(max(8px, env(safe-area-inset-top)) + 2px) !important; bottom: auto !important; left: 10px; width: 42px; height: 42px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; }
+  #home.hidden { display: none; } #home span { display: none; }
+  #foot { top: calc(max(8px, env(safe-area-inset-top)) + 2px); bottom: auto; left: auto; right: 10px; padding: 0; background: none; flex-direction: column; gap: 8px; }
+  .ig, .island { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .ig span, .island span { display: none; } .ig i { display: inline; font: 900 28px/1 Inter, sans-serif; color: #fff; margin-top: -2px; }
+  /* one search bar at the bottom: @username OR seat number */
+  #searchWrap { bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); width: calc(100% - 20px); }
+  #search { border-radius: 16px; padding: 4px 4px 4px 12px; } #q { font-size: 16px; padding: 9px 0; } #go { padding: 10px 14px; font-size: 15px; border-radius: 12px; }
+  #seatSearch { display: none !important; }
+  /* cards become a compact sheet just above the search bar */
+  #card, #ucard, #notfound { top: auto !important; bottom: calc(max(12px, env(safe-area-inset-bottom) + 8px) + 66px); width: calc(100% - 20px); padding: 10px 12px; border-radius: 16px; max-height: 42vh; overflow: auto; }
+  .gold { font-size: 12px; padding: 3px 10px; margin-bottom: 2px; }
+  .c-user { font-size: 22px; }
+  .c-row { gap: 6px; margin: 6px 0 8px; } .c-row div { padding: 3px 8px; min-width: 56px; border-radius: 10px; } .c-row span { font-size: 8px; } .c-row b { font-size: 17px; }
+  .c-btns button { padding: 9px 4px; font-size: 11px; }
+  .u-t { font-size: 20px; } .u-by { margin: 6px 0 6px; } .u-f { font-size: 11px; }
+  #toast { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 92px); max-width: calc(100% - 40px); text-align: center; font-size: 13px; }
+  #sugg { margin-bottom: 6px; } .sg { padding: 9px 12px; }
+}
