@@ -219,5 +219,6 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   setLoad(1); R.compile(S, cam); loop();
   setTimeout(() => $('loader').classList.add('done'), 250); setTimeout(() => toast('Tip: tap any upgrade to see who suggested it'), 2500);
   const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
+  { const cq = (sp.get('cam') || '').split(',').map(Number); if (cq.length === 6 && cq.every(Number.isFinite)) { mode = 'free'; cam.position.set(cq[0], cq[1], cq[2]); controls.target.set(cq[3], cq[4], cq[5]); } }
   window.__ready = true;
 })().catch(e => { console.error(e); document.querySelector('.ld-title').textContent = 'Could not load the rocket 😢 — please refresh'; });

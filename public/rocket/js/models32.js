@@ -150,13 +150,15 @@ export function makeCaptainHub() { const G = new THREE.Group();
   const sc = rbox(.74, .09, .72, .045); sc.rotateX(-Math.PI / 2); sc.translate(0, .74, .07); ch.add(M_(sc, cushion));
   const back = rbox(.86, 1.25, .14, .1); back.rotateX(-.22); back.translate(0, 1.32, -.42); ch.add(M_(back, shell));
   const bc = rbox(.66, 1.0, .08, .05); bc.rotateX(-.22); bc.translate(0, 1.3, -.33); ch.add(M_(bc, cushion));
-  const head = rbox(.52, .3, .14, .08); head.rotateX(-.22); head.translate(0, 2.1, -.6); ch.add(M_(head, shell));
+  const head = rbox(.52, .3, .14, .08); head.rotateX(-.22); head.translate(0, 2.03, -.57); ch.add(M_(head, shell));
   for (const sx of [-1, 1]) { const wing = rbox(.12, .55, .3, .05); wing.rotateX(-.22); wing.translate(sx * .44, 1.55, -.42); ch.add(M_(wing, shell));
     const arm = rbox(.16, .1, .7, .04); arm.rotateX(-Math.PI / 2); arm.translate(sx * .52, .98, .08); ch.add(M_(arm, gun)); ch.add(M_(boxAt(sx * .52, .82, .0, .07, .3, .07), gun));
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(.12, .4), new THREE.MeshStandardMaterial({ map: screenTex(), emissive: 0xffffff, emissiveIntensity: .8 })); pad.material.emissiveMap = pad.material.map; pad.rotation.x = -Math.PI / 2; pad.position.set(sx * .52, 1.04, .12); ch.add(pad);
     const joy = new THREE.Group(); joy.position.set(sx * .52, 1.04, .36); joy.add(M_(cylAt(0, .09, 0, .02, .025, .18, 12), gun)); joy.add(M_(new THREE.SphereGeometry(.045, 16, 10).translate(0, .2, 0), accent)); ch.add(joy); }
-  const stripe = rbox(.06, 1.0, .02, .01); stripe.rotateX(-.22); stripe.translate(0, 1.32, -.5); ch.add(new THREE.Mesh(stripe, accent));
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.62, .23), new THREE.MeshStandardMaterial({ map: captainPlate(), emissive: 0xffffff, emissiveIntensity: .55 })); pl.material.emissiveMap = pl.material.map; pl.position.set(0, 1.55, -.53); pl.rotation.set(.22, Math.PI, 0); ch.add(pl);
+  const bk = new THREE.Group(); bk.position.set(0, 1.32, -.42); bk.rotation.x = -.22; ch.add(bk); // frame of the backrest (tilted)
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(.05, .5), accent); stripe.position.set(0, -.28, -.078); stripe.rotation.y = Math.PI; bk.add(stripe);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.62, .23), new THREE.MeshStandardMaterial({ map: captainPlate(), emissive: 0xffffff, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 })); pl.material.emissiveMap = pl.material.map;
+  pl.position.set(0, .22, -.08); pl.rotation.y = Math.PI; bk.add(pl);
   // curved console with three curved holo screens
   const desk = new THREE.Shape(); desk.absarc(0, 0, 1.55, Math.PI * .2, Math.PI * .8, false); desk.absarc(0, 0, 1.15, Math.PI * .8, Math.PI * .2, true); desk.closePath();
   const dg = new THREE.ExtrudeGeometry(desk, { depth: .12, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 32 }); dg.rotateX(Math.PI / 2); dg.translate(0, 1.05, -.1); G.add(M_(dg, shell));
@@ -172,7 +174,7 @@ export function makeCaptainHub() { const G = new THREE.Group();
   for (let k = 0; k < 4; k++) { const a = Math.PI + (k - 1.5) * .42; const x = Math.sin(a) * 2.05, z = Math.cos(a) * 2.05;
     tk.push(new THREE.CapsuleGeometry(.22, .9, 8, 20).translate(x, 1.05, z)); tk.push(cylAt(x, .5, z, .26, .3, .14, 20));
     for (const y of [.85, 1.25]) bands.push(cylAt(x, y, z, .228, .228, .05, 24, true));
-    const c3 = new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.6, z), new THREE.Vector3(x * .8, 1.75, z * .8), new THREE.Vector3(x * .45, 1.2, z * .45 - .2), new THREE.Vector3(0, .5, -.5)]); pipes.push(new THREE.TubeGeometry(c3, 24, .035, 8)); }
+    const c3 = new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.58, z), new THREE.Vector3(x * 1.08, 1.72, z * 1.08), new THREE.Vector3(x * 1.2, 1.2, z * 1.2), new THREE.Vector3(x * 1.22, .62, z * 1.22), new THREE.Vector3(x * 1.2, .3, z * 1.2)]); pipes.push(new THREE.TubeGeometry(c3, 24, .035, 8)); }
   G.add(M_(merge(tk), shell)); G.add(new THREE.Mesh(merge(bands), M2.greenGlow)); G.add(M_(merge(pipes), gun));
   const ring = new THREE.TorusGeometry(2.62, .05, 6, 96); ring.rotateX(Math.PI / 2); ring.translate(0, .27, 0); G.add(new THREE.Mesh(ring, M2.greenGlow));
   G.userData.tick = (t) => { hm.rotation.y = t * .6; scrM.opacity = .85 + .08 * Math.sin(t * 3); };
