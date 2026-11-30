@@ -72,6 +72,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       RU.frames.setMatrixAt(i, m4); RU.cush.setMatrixAt(i, m4); RU.cush.setColorAt(i, GOLD.has(n) ? GC : (NAME[n] ? FULL : EMPTY)); }
     RU.frames.instanceMatrix.needsUpdate = RU.cush.instanceMatrix.needsUpdate = true; RU.cush.instanceColor.needsUpdate = true; }
   paintSeats();
+  const PLATES = [];
   // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
   { const CW = 256, CH = 64, AW = 2048, AH = 2048, PER = (AW / CW) * (AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
     const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
@@ -88,7 +89,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
             v.set(dx, dy, 0).applyQuaternion(ry).add(new THREE.Vector3(px, py, pz)).applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
           idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t })); ROCK.add(mesh); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); }
   }
   // ---------- performance: drop extra lights, small shadow casters ----------
   RU.frames.castShadow = RU.cush.castShadow = false; RU.frames.receiveShadow = RU.cush.receiveShadow = false;
@@ -180,20 +181,37 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
-    const hits = ray.intersectObjects([ROCK], true); for (const h of hits) { let o = h.object; while (o) { const u = UPG.find(x => x.objs.includes(o)); if (u) return inspect(u); if (o === RU.cush || o === RU.frames) break; o = o.parent; } if (h.object === RU.cush || h.object === RU.frames) { if (h.instanceId != null) select(h.instanceId + 1); return; } } });
+    const hits = ray.intersectObjects([ROCK], true); let seatHit = null, upHit = null;
+    for (const h of hits) { if (!seatHit) { if ((h.object === RU.cush || h.object === RU.frames) && h.instanceId != null) seatHit = { n: h.instanceId + 1, d: h.distance };
+        else if (PLATES.includes(h.object) && h.faceIndex != null) seatHit = { n: h.object.userData.seats[Math.floor(h.faceIndex / 4)], d: h.distance }; }
+      if (!upHit) { let o = h.object; while (o && o !== ROCK) { const u = UPG.find(x => x.objs.includes(o)); if (u) { upHit = { u, d: h.distance }; break; } o = o.parent; } }
+      if (seatHit && upHit) break; }
+    if (seatHit && (!upHit || upHit.u.name === 'HEAT SHIELD' || seatHit.d < upHit.d + 1.5)) return select(seatHit.n); if (upHit) return inspect(upHit.u); });
+  // ---------- WASD flying (keyboard / desktop only) ----------
+  const KEYS = new Set(); const typing = () => document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+  addEventListener('keydown', (e) => { if (typing() || MOBILE) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k) && k.length === 1 || k === ' ' || k === 'shift') { KEYS.add(k); if (k === ' ') e.preventDefault(); } });
+  addEventListener('keyup', (e) => KEYS.delete(e.key.toLowerCase())); addEventListener('blur', () => KEYS.clear());
+  const fw = new THREE.Vector3(), rt = new THREE.Vector3(), mv = new THREE.Vector3(); let lastT = performance.now();
+  function wasd() { const now = performance.now(), dt = Math.min(.05, (now - lastT) / 1000); lastT = now; if (!KEYS.size || mode === 'fly') return;
+    cam.getWorldDirection(fw); fw.y = 0; fw.normalize(); rt.crossVectors(fw, cam.up).normalize(); mv.set(0, 0, 0);
+    if (KEYS.has('w')) mv.add(fw); if (KEYS.has('s')) mv.sub(fw); if (KEYS.has('d')) mv.add(rt); if (KEYS.has('a')) mv.sub(rt);
+    if (KEYS.has('e') || KEYS.has(' ')) mv.y += 1; if (KEYS.has('q') || KEYS.has('shift')) mv.y -= 1; if (!mv.lengthSq()) return;
+    const sp = THREE.MathUtils.clamp(cam.position.distanceTo(controls.target) * 1.2, 6, 120) * (KEYS.has('shift') && mv.y >= 0 ? 2 : 1); mv.normalize().multiplyScalar(sp * dt);
+    if (cam.position.y + mv.y < 1.5) mv.y = 1.5 - cam.position.y; cam.position.add(mv); controls.target.add(mv); if (mode === 'tour') mode = 'free'; }
+  if (!MOBILE) setTimeout(() => toast('PC: move with W A S D · Q/E for down/up'), 6000);
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, cc.setRGB(1, .55 + .45 * k, .2 + .6 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
       const mid = fly.p0.clone().lerp(fly.p1, e); const lift = Math.sin(Math.PI * e) * Math.min(25, fly.p0.distanceTo(fly.p1) * .15); mid.y += lift;
       cam.position.copy(mid); controls.target.copy(fly.g0.clone().lerp(fly.g1, e));
       if (k >= 1) { mode = fly.after || 'free'; fly = null; controls.enabled = true; } }
-    controls.update(); R.render(S, cam);
+    wasd(); controls.update(); R.render(S, cam);
     if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.3, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
