@@ -146,13 +146,13 @@ export function makeCaptainHub() { const G = new THREE.Group();
   // captain chair: pedestal + sculpted shell + cushions + wings + armrest panels
   const ch = new THREE.Group(); ch.position.set(0, .36, -.15); G.add(ch);
   ch.add(M_(new THREE.CylinderGeometry(.16, .34, .55, 24).translate(0, .28, 0), gun)); ch.add(new THREE.Mesh(new THREE.TorusGeometry(.2, .02, 6, 24).rotateX(Math.PI / 2).translate(0, .45, 0), cyan));
-  const seat = rbox(.9, .14, .85, .07); seat.rotateX(-Math.PI / 2); seat.translate(0, .64, .05); ch.add(M_(seat, shell));
-  const sc = rbox(.74, .09, .72, .045); sc.rotateX(-Math.PI / 2); sc.translate(0, .74, .07); ch.add(M_(sc, cushion));
+  const seat = rbox(.9, .14, .85, .07); seat.translate(0, .64, .05); ch.add(M_(seat, shell));
+  const sc = rbox(.74, .09, .72, .045); sc.translate(0, .74, .07); ch.add(M_(sc, cushion));
   const back = rbox(.86, 1.25, .14, .1); back.rotateX(-.22); back.translate(0, 1.32, -.42); ch.add(M_(back, shell));
   const bc = rbox(.66, 1.0, .08, .05); bc.rotateX(-.22); bc.translate(0, 1.3, -.33); ch.add(M_(bc, cushion));
   const head = rbox(.52, .3, .14, .08); head.rotateX(-.22); head.translate(0, 2.03, -.57); ch.add(M_(head, shell));
   for (const sx of [-1, 1]) { const wing = rbox(.12, .55, .3, .05); wing.rotateX(-.22); wing.translate(sx * .44, 1.55, -.42); ch.add(M_(wing, shell));
-    const arm = rbox(.16, .1, .7, .04); arm.rotateX(-Math.PI / 2); arm.translate(sx * .52, .98, .08); ch.add(M_(arm, gun)); ch.add(M_(boxAt(sx * .52, .82, .0, .07, .3, .07), gun));
+    const arm = rbox(.16, .1, .7, .04); arm.translate(sx * .52, .98, .08); ch.add(M_(arm, gun)); ch.add(M_(boxAt(sx * .52, .82, .0, .07, .3, .07), gun));
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(.12, .4), new THREE.MeshStandardMaterial({ map: screenTex(), emissive: 0xffffff, emissiveIntensity: .8 })); pad.material.emissiveMap = pad.material.map; pad.rotation.x = -Math.PI / 2; pad.position.set(sx * .52, 1.04, .12); ch.add(pad);
     const joy = new THREE.Group(); joy.position.set(sx * .52, 1.04, .36); joy.add(M_(cylAt(0, .09, 0, .02, .025, .18, 12), gun)); joy.add(M_(new THREE.SphereGeometry(.045, 16, 10).translate(0, .2, 0), accent)); ch.add(joy); }
   const bk = new THREE.Group(); bk.position.set(0, 1.32, -.42); bk.rotation.x = -.22; ch.add(bk); // frame of the backrest (tilted)
