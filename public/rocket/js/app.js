@@ -6,7 +6,7 @@ import * as X from './models32.js';
 import * as Q from './models33.js';
 import * as K4 from './models34.js';
 
-const IG = 'https://www.instagram.com/bigbrain_explainer/';
+const IG = 'https://www.instagram.com/project_rocket_/';
 const $ = (id) => document.getElementById(id);
 const STEPS = ['Welding the hull…', 'Installing 5,000 seats…', 'Bolting on the boosters…', 'Firing up the pizza oven…', 'Seating the passengers…', 'Fueling up…', 'Ready for launch!'];
 let ldT = 0, ldV = 0, ldDone = false;
