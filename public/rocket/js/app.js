@@ -4,6 +4,7 @@ import * as MD from './models24.js';
 import * as Z from './models31.js';
 import * as X from './models32.js';
 import * as Q from './models33.js';
+import * as K4 from './models34.js';
 
 const IG = 'https://www.instagram.com/bigbrain_explainer/';
 const $ = (id) => document.getElementById(id);
@@ -94,6 +95,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
   const SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
   const TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
+  const GEAR = K4.addLandingGear(ROCK); const LOUNGE = K4.upgradeArcade(ARC); const MC = K4.addMissionControl(ROCK, '__jose__277__', 'nanakojonhyiraagyeman'); const POD = K4.addGunnerPod(TUR, 'mxjhail.1');
   // ---------- asteroid defense: turret tracks, shoots and blows up incoming low-poly asteroids ----------
   const DEF = (() => { const U = TUR.userData, tw = new THREE.Vector3(), out = new THREE.Vector3(Math.sin(2.45), 0, Math.cos(2.45));
     const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6e62, roughness: .95, flatShading: true });
@@ -245,6 +247,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'MOVIE THEATER', icon: '🎬', by: ['jimmy.maritz1'], objs: [CIN.deck], pin: () => CIN.deck },
     { name: 'DONUT STAND', icon: '🍩', by: ['unbothered_aru2513'], objs: [DON], pin: () => DON },
     { name: 'SOLAR PANELS', icon: '☀️', by: ['its_gi.an'], objs: SOLAR.wings.map(w => w.root), pin: () => SOLAR.wings[0].root },
+    { name: 'LANDING GEAR', icon: '🦿', by: ['urvakshpatel864'], objs: GEAR.legs.map(l => l.g), pin: () => GEAR.legs[0].g },
+    { name: 'CONSOLE LOUNGE', icon: '🎮', by: ['milenkovic__ognjen'], objs: [LOUNGE], pin: () => LOUNGE },
+    { name: 'SCIENTIST', icon: '🔬', by: ['__jose__277__'], objs: [MC.sci], pin: () => MC.sci },
+    { name: 'CHIEF ENGINEER', icon: '🛠️', by: ['nanakojonhyiraagyeman'], objs: [MC.eng], pin: () => MC.eng },
+    { name: 'MISSION CONTROL (CREW)', icon: '🛰️', by: ['__jose__277__', 'nanakojonhyiraagyeman', 'mxjhail.1'], objs: [MC.deck], pin: () => MC.deck },
+    { name: 'GUNNER SEAT', icon: '🎯', by: ['mxjhail.1'], objs: [POD], pin: () => POD },
     { name: 'ASTEROID DEFENSE TURRET', icon: '☄️', by: ['mxjhail.1', 'satturn_0211'], objs: [TUR], pin: () => TUR },
     { name: 'FLAPS', icon: '🪽', by: ['sariya._.lux'], objs: FLAPS, pin: () => FLAPS[0] },
   ];
@@ -285,7 +293,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 12) | 0) !== loop.f) { loop.f = (t * 12) | 0; CIN.screenTex.userData.draw(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
