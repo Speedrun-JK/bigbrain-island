@@ -56,7 +56,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const FARM = MD.makeTankFarm(); FARM.position.set(30, 0, -120); S.add(FARM);
   setLoad(.65); await sleep(30);
   // upgrades (all built)
-  X.addBoosters(ROCK); X.addFlaps(ROCK); X.addHeatShield(ROCK);
+  const BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   const HUB = X.makeCaptainHub(); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
   const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); GAR.door.scale.y = .1;
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
@@ -120,15 +120,16 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     else { const d = Math.min(2.0, 9.25 - s.r); P = W.clone().addScaledVector(o, d).add(new THREE.Vector3(0, 2.6, 0)); G = W.clone().add(new THREE.Vector3(0, 1.15, 0)); }
     if (innerWidth / innerHeight < .8) G.y += .55;
     return { P, G, W }; }
-  function select(n) { if (sel) paintSeats(); sel = n; const i = n - 1; const ring0 = RU.layout[i];
+  function select(n) { $('ucard').classList.add('hidden'); if (sel) paintSeats(); sel = n; const i = n - 1; const ring0 = RU.layout[i];
     const [pp, qq] = RU.base[i]; MK.position.copy(pp); MK.quaternion.copy(qq); MK.visible = true; const g = GOLD.has(n); ringM.color.set(g ? 0xffd23a : 0xff8a2a); arrow.material.color.set(g ? 0xffd23a : 0xff8a2a);
     const v = seatView(n); flyTo(v.P, v.G, 2.2);
     // card
     $('notfound').classList.add('hidden'); const c = $('card'); c.classList.remove('hidden'); c.classList.toggle('isgold', g); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
-    $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = '@' + NAME[n]; $('cSeat').textContent = '#' + String(n).padStart(4, '0');
+    const who = NAME[n] ? '@' + NAME[n] : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
     $('cDeck').textContent = 10 - ring0.deck; const radii = [...new Set(RU.layout.filter(L => L.deck === ring0.deck).map(L => L.r))].sort((a, b) => b - a); $('cRing').textContent = radii.indexOf(ring0.r) + 1;
-    $('tag').className = g ? 'g' : ''; $('tag').textContent = '@' + NAME[n];
-    history.replaceState(null, '', '?u=' + encodeURIComponent(NAME[n])); if (g) confetti();
+    $('tag').className = g ? 'g' : ''; $('tag').textContent = NAME[n] ? '@' + NAME[n] : 'SEAT #' + n;
+    history.replaceState(null, '', NAME[n] ? '?u=' + encodeURIComponent(NAME[n]) : '?seat=' + n); if (g && NAME[n]) confetti();
+    if (!NAME[n]) toast(g ? 'A secret seat… follow to claim one 👀' : 'This seat is free — follow to claim it!');
   }
   function confetti() { for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = ['#ffd23a', '#ff8a2a', '#fff0b0', '#e2a21a'][i % 4];
     d.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; d.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
@@ -150,9 +151,36 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   function submit() { const s = norm(q.value); if (!s) return; if (BYUSER.has(s)) return choose(s); if (cur.length) return choose(cur[on]);
     sugg.innerHTML = ''; $('card').classList.add('hidden'); $('notfound').classList.remove('hidden'); setTimeout(() => $('notfound').classList.add('hidden'), 5000); }
   q.addEventListener('input', render); $('go').onclick = submit;
+  const qn = $('qn'); const seatGo = () => { const n = parseInt(qn.value, 10); if (!(n >= 1 && n <= 5000)) { toast('Seats go from 1 to 5,000'); return; } qn.blur(); select(n); };
+  $('gon').onclick = seatGo; qn.addEventListener('keydown', (e) => { if (e.key === 'Enter') seatGo(); });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (!cur.length) return; on = (on + (e.key === 'ArrowUp' ? 1 : -1) + cur.length) % cur.length; [...sugg.children].forEach((c, k) => c.classList.toggle('on', k === on)); } });
   q.addEventListener('blur', () => setTimeout(() => sugg.innerHTML = '', 150));
 
+  // ---------- upgrades: pins + click to see who asked for it ----------
+  const UPG = [
+    { name: '4 HYPER BOOSTERS', icon: '🚀', by: ['itsyo.urace', 'leolang13', 'zyjahn', 'vikas_raj_4067', 'its_me_udeep', 'cskhero7'], objs: BOOST, pin: () => BOOST[0] },
+    { name: 'PIZZA OVEN', icon: '🍕', by: ['mark_sebastian___'], objs: [FOOD.pizza], pin: () => FOOD.pizza, dy: 3.2 },
+    { name: 'HOTDOG STAND', icon: '🌭', by: ['benjamin1235373'], objs: [FOOD.hotdog], pin: () => FOOD.hotdog },
+    { name: 'CAR GARAGE', icon: '🚗', by: ['sere.ne_x.o', 'shaswanth._m'], objs: [GAR.deck], pin: () => GAR.deck },
+    { name: 'PILOT SEAT + LIFE SUPPORT', icon: '🧑‍✈️', by: ['_patrick._24', 'morkor_124', 'imroo566'], objs: [HUB], pin: () => HUB },
+    { name: 'HEAT SHIELD', icon: '🛡️', by: ['imroo566'], objs: [SHIELD], pin: () => SHIELD, back: true },
+    { name: 'FLAPS', icon: '🪽', by: ['sariya._.lux'], objs: FLAPS, pin: () => FLAPS[0] },
+  ];
+  const box = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
+  UPG.forEach(u => { u.center = () => { box.makeEmpty(); u.objs.forEach(o => box.expandByObject(o)); return box.getCenter(ctr).clone(); };
+    u.pinPos = () => { box.setFromObject(u.pin()); box.getCenter(ctr); box.getSize(sz); return u.back ? new THREE.Vector3(-12, 70, -6) : ctr.clone().add(new THREE.Vector3(0, sz.y / 2 + 1 + (u.dy || 0), 0)); };
+    const b = document.createElement('button'); b.className = 'pin'; b.innerHTML = `<i>${u.icon}</i><span>${u.name}</span>`; b.onclick = (e) => { e.stopPropagation(); inspect(u); }; document.body.appendChild(b); u.el = b; });
+  function inspect(u) { if (sel) { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); }
+    const c = u.center(), o = u.back ? new THREE.Vector3(-.6, 0, -.8) : new THREE.Vector3(c.x, 0, c.z).normalize(); box.makeEmpty(); u.objs.forEach(ob => box.expandByObject(ob)); box.getSize(sz);
+    const d = Math.min(120, Math.max(10, sz.length() * 1.3)); flyTo(c.clone().addScaledVector(o.lengthSq() > .01 ? o : new THREE.Vector3(0, 0, 1), d).add(new THREE.Vector3(0, d * .35, 0)), c, 1.8);
+    const k = $('ucard'); k.classList.remove('hidden'); k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
+    $('uName').textContent = u.icon + ' ' + u.name; $('uBy').innerHTML = ''; u.by.forEach(n => { const a = document.createElement('a'); a.href = 'https://www.instagram.com/' + n + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '@' + n; $('uBy').appendChild(a); }); }
+  $('ucardX').onclick = () => { $('ucard').classList.add('hidden'); backToRocket(); };
+  // click on the 3D model itself
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+    const hits = ray.intersectObjects([ROCK], true); for (const h of hits) { let o = h.object; while (o) { const u = UPG.find(x => x.objs.includes(o)); if (u) return inspect(u); if (o === RU.cush || o === RU.frames) break; o = o.parent; } if (h.object === RU.cush || h.object === RU.frames) { if (h.instanceId != null) select(h.instanceId + 1); return; } } });
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
@@ -168,9 +196,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     controls.update(); R.render(S, cam);
     if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.3, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
+    const far = cam.position.distanceTo(controls.target) > 45 && !sel;
+    UPG.forEach(u => { const p = u.pinPos(); p.project(cam); const vis = far && p.z < 1 && Math.abs(p.x) < .95 && p.y < .7 && p.y > -.7; u.el.classList.toggle('hidden', !vis); if (vis) { u.el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; u.el.style.top = ((1 - p.y) / 2 * innerHeight) + 'px'; } });
     requestAnimationFrame(loop); }
   setLoad(1); R.compile(S, cam); loop();
   setTimeout(() => $('loader').classList.add('done'), 250);
-  const pu = new URLSearchParams(location.search).get('u'); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200);
+  const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
   window.__ready = true;
 })().catch(e => { console.error(e); document.querySelector('.ld-title').textContent = 'Could not load the rocket 😢 — please refresh'; });

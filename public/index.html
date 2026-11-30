@@ -53,6 +53,7 @@
     <input id="q" type="text" placeholder="Find your seat — type your @username" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="go">FIND</button>
   </div>
+  <div id="seatSearch"><span>SEAT #</span><input id="qn" type="number" inputmode="numeric" min="1" max="5000" placeholder="0001"><button id="gon">GO</button></div>
   <div id="sugg"></div>
 </div>
 
@@ -64,6 +65,13 @@
   <div class="c-btns"><button id="share">🔗 SHARE MY SEAT</button><button id="tour">🚀 VIEW ROCKET</button></div>
 </div>
 
+<div id="ucard" class="hidden">
+  <button id="ucardX" aria-label="close">✕</button>
+  <div class="u-t" id="uName">UPGRADE</div>
+  <div class="u-s">IDEA BY</div>
+  <div class="u-by" id="uBy"></div>
+  <div class="u-f">Comment your idea — the next upgrade could be yours!</div>
+</div>
 <div id="notfound" class="hidden">
   <div class="nf-t">NOT ON BOARD YET 😢</div>
   <div class="nf-s">Follow <a id="igLink2" target="_blank" rel="noopener">@bigbrain_explainer</a> to get your seat in the next episode!</div>
