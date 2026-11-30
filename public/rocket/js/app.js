@@ -18,10 +18,10 @@ const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
 let DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.5); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-const cam = new THREE.PerspectiveCamera(45, 1, .3, 60000);
+const cam = new THREE.PerspectiveCamera(45, 1, .5, 40000);
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < .8 ? 55 : 42; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = 1.5; controls.maxDistance = 420; controls.enablePan = false;
+const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 1.5; controls.maxDistance = 260; controls.enablePan = false;
 
 (async () => {
   await Promise.race([document.fonts.load('64px Anton'), sleep(2500)]); setLoad(.15);
@@ -47,7 +47,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; S.add(sun, sun.target);
   S.add(new THREE.HemisphereLight(0x9fb4e0, 0x8a6b4a, 1.05));
   { const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), MD.M.sand); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; S.add(g);
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(170, 150), new THREE.MeshStandardMaterial({ map: MD.M.concrete.map, color: 0x9a948a, roughness: .9 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, .15, -5); pad.receiveShadow = true; S.add(pad); }
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(170, 150), new THREE.MeshStandardMaterial({ map: MD.M.concrete.map, color: 0x9a948a, roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, .3, -5); pad.receiveShadow = true; S.add(pad); }
   setLoad(.5); await sleep(30);
   const ROCK = Z.makeRocket(); ROCK.position.y = 16.4; S.add(ROCK); const RU = ROCK.userData; RU.heroes.forEach(h => h.visible = false);
   const MOUNT = Z.makeMount(); S.add(MOUNT);
@@ -58,7 +58,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   // upgrades (all built)
   const BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   const HUB = X.makeCaptainHub(); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
-  const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); GAR.door.scale.y = .1;
+  const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); RU.plume.userData.set(0, 0); BOOST.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); MD.M.bellIn.emissiveIntensity = 0; GAR.door.scale.y = .1;
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -135,7 +135,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     d.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; d.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
   function backToRocket() { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); $('tag').classList.add('hidden');
     const t = (performance.now() - T0) / 1000; const p = tourPose(t); flyTo(p.p, p.g, 1.8); fly.after = 'tour'; history.replaceState(null, '', location.pathname); }
-  $('cardX').onclick = backToRocket; $('tour').onclick = backToRocket;
+  $('cardX').onclick = () => $('card').classList.add('hidden'); $('tour').onclick = backToRocket; $('home').onclick = () => { $('ucard').classList.add('hidden'); backToRocket(); };
   $('share').onclick = async () => { const url = location.origin + location.pathname + '?u=' + encodeURIComponent(NAME[sel]); const txt = `I'm on the rocket to the Moon 🚀 Seat #${sel}`;
     try { if (navigator.share) await navigator.share({ title: 'My seat 🚀', text: txt, url }); else { await navigator.clipboard.writeText(url); toast('Link copied!'); } } catch (e) {} };
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.add('hidden'), 1800); }
@@ -169,13 +169,13 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const box = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
   UPG.forEach(u => { u.center = () => { box.makeEmpty(); u.objs.forEach(o => box.expandByObject(o)); return box.getCenter(ctr).clone(); };
     u.pinPos = () => { box.setFromObject(u.pin()); box.getCenter(ctr); box.getSize(sz); return u.back ? new THREE.Vector3(-12, 70, -6) : ctr.clone().add(new THREE.Vector3(0, sz.y / 2 + 1 + (u.dy || 0), 0)); };
-    const b = document.createElement('button'); b.className = 'pin'; b.innerHTML = `<i>${u.icon}</i><span>${u.name}</span>`; b.onclick = (e) => { e.stopPropagation(); inspect(u); }; document.body.appendChild(b); u.el = b; });
+ });
   function inspect(u) { if (sel) { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); }
     const c = u.center(), o = u.back ? new THREE.Vector3(-.6, 0, -.8) : new THREE.Vector3(c.x, 0, c.z).normalize(); box.makeEmpty(); u.objs.forEach(ob => box.expandByObject(ob)); box.getSize(sz);
     const d = Math.min(120, Math.max(10, sz.length() * 1.3)); flyTo(c.clone().addScaledVector(o.lengthSq() > .01 ? o : new THREE.Vector3(0, 0, 1), d).add(new THREE.Vector3(0, d * .35, 0)), c, 1.8);
     const k = $('ucard'); k.classList.remove('hidden'); k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
     $('uName').textContent = u.icon + ' ' + u.name; $('uBy').innerHTML = ''; u.by.forEach(n => { const a = document.createElement('a'); a.href = 'https://www.instagram.com/' + n + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '@' + n; $('uBy').appendChild(a); }); }
-  $('ucardX').onclick = () => { $('ucard').classList.add('hidden'); backToRocket(); };
+  $('ucardX').onclick = () => $('ucard').classList.add('hidden');
   // click on the 3D model itself
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
@@ -196,11 +196,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     controls.update(); R.render(S, cam);
     if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.3, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
-    const far = cam.position.distanceTo(controls.target) > 45 && !sel;
-    UPG.forEach(u => { const p = u.pinPos(); p.project(cam); const vis = far && p.z < 1 && Math.abs(p.x) < .95 && p.y < .7 && p.y > -.7; u.el.classList.toggle('hidden', !vis); if (vis) { u.el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; u.el.style.top = ((1 - p.y) / 2 * innerHeight) + 'px'; } });
+    $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
     requestAnimationFrame(loop); }
   setLoad(1); R.compile(S, cam); loop();
-  setTimeout(() => $('loader').classList.add('done'), 250);
+  setTimeout(() => $('loader').classList.add('done'), 250); setTimeout(() => toast('Tip: tap any upgrade to see who suggested it'), 2500);
   const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
   window.__ready = true;
 })().catch(e => { console.error(e); document.querySelector('.ld-title').textContent = 'Could not load the rocket 😢 — please refresh'; });

@@ -121,3 +121,9 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 .u-by a { color: #fff; text-decoration: none; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 10px; background: rgba(138, 92, 255, .25); border: 1px solid rgba(138, 92, 255, .6); }
 .u-f { font-size: 12px; opacity: .7; }
 @media (min-width: 900px) { #ucard { left: auto; right: 24px; transform: none; top: 140px; } }
+
+#home { position: fixed; z-index: 13; left: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 4px); border: 1px solid rgba(255, 255, 255, .25); border-radius: 12px; padding: 9px 12px;
+  background: rgba(12, 16, 28, .85); color: #fff; font-family: Anton, Impact, sans-serif; letter-spacing: 1px; font-size: 14px; cursor: pointer; backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4); animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+#home:hover { border-color: #ff8a2a; }
+@media (max-width: 520px) { #home { top: auto; bottom: max(118px, calc(env(safe-area-inset-bottom) + 112px)); left: 12px; } }
