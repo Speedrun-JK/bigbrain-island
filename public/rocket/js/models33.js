@@ -164,18 +164,32 @@ export function addSolarWings(rocket) { initN(); const pm = phys({ map: solarTex
   set(1); return { wings, set }; }
 // ---------------- ASTEROID-DEFENSE TURRET ----------------
 export function makeTurret() { initN(); const G = new THREE.Group();
-  const prof = [[0, 0], [1.4, 0], [1.4, .25], [1.15, .5], [0, .5]].map(([x, y]) => new THREE.Vector2(x, y)); G.add(M_(new THREE.LatheGeometry(prof, 32), N.gun));
-  const yaw = new THREE.Group(); yaw.position.y = .5; G.add(yaw); yaw.add(M_(cylAt(0, .3, 0, .95, 1.05, .6, 32), N.white)); yaw.add(new THREE.Mesh(cylAt(0, .62, 0, .97, .97, .06, 32, true), N.orange));
-  const ar = rbox(1.6, 1.0, 1.3, .18); ar.translate(0, 1.15, 0); yaw.add(M_(ar, N.white));
-  const pitch = new THREE.Group(); pitch.position.set(0, 1.25, .25); yaw.add(pitch); const barrels = [];
-  for (const x of [-.38, .38]) { const br = new THREE.Group(); br.position.x = x; pitch.add(br); br.add(M_(cylAt(0, 0, 1.0, .14, .17, 2.0, 16).rotateX(Math.PI / 2), N.gun)); br.add(M_(cylAt(0, 0, 2.05, .2, .2, .25, 16).rotateX(Math.PI / 2), N.black));
-    for (let k = 0; k < 4; k++) br.add(new THREE.Mesh(cylAt(0, 0, .5 + k * .35, .155, .155, .04, 16, true).rotateX(Math.PI / 2), N.cyan));
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), N.cyan); tip.position.z = 2.2; br.add(tip); barrels.push(br); }
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(.16, 16, 10), glow(0xff3a3a, 2)); eye.position.set(0, 1.45, .66); yaw.add(eye);
-  const dish = new THREE.Group(); dish.position.set(-.55, 1.85, -.3); yaw.add(dish); const dg = new THREE.SphereGeometry(.35, 20, 8, 0, TAU, 0, .9); dg.rotateX(-Math.PI / 2); dish.add(M_(dg, N.white)); dish.add(M_(cylAt(0, -.2, 0, .04, .04, .4, 8), N.gun));
+  const zc = (rt, rb, h, z, seg = 20, open = false) => cylAt(0, 0, 0, rt, rb, h, seg, open).rotateX(Math.PI / 2).translate(0, 0, z); // cylinder along +z
+  // fixed base ring with bolts
+  const prof = [[0, 0], [1.45, 0], [1.45, .22], [1.2, .48], [0, .48]].map(([x, y]) => new THREE.Vector2(x, y)); G.add(M_(new THREE.LatheGeometry(prof, 40), N.gun));
+  { const b = []; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; b.push(cylAt(1.32 * Math.sin(a), .3, 1.32 * Math.cos(a), .05, .05, .06, 8).rotateZ(0)); } G.add(M_(merge(b), N.chrome)); }
+  // rotating head
+  const yaw = new THREE.Group(); yaw.position.y = .48; G.add(yaw);
+  yaw.add(M_(cylAt(0, .28, 0, 1.0, 1.08, .56, 40), N.white)); yaw.add(new THREE.Mesh(cylAt(0, .5, 0, 1.012, 1.012, .07, 40, true), N.orange));
+  const head = rbox(1.6, 1.0, 1.4, .2); head.translate(0, 1.08, -.05); yaw.add(M_(head, N.white));
+  const vis = rbox(1.0, .26, .08, .06); vis.translate(0, 1.2, .66); yaw.add(M_(vis, N.black));
+  const eye = new THREE.Mesh(new THREE.CircleGeometry(.09, 20), glow(0xff3a3a, 2.2)); eye.position.set(0, 1.2, .705); yaw.add(eye);
+  { const v = []; for (const x of [-.45, -.3, -.15, .15, .3, .45]) v.push(boxAt(x, .86, .64, .06, .22, .04)); yaw.add(M_(merge(v), N.gun)); }
+  // radar mast + spinning dish (attached on top)
+  yaw.add(M_(cylAt(-.5, 1.75, -.4, .05, .06, .35, 10), N.gun)); const dish = new THREE.Group(); dish.position.set(-.5, 1.93, -.4); yaw.add(dish);
+  const dg = new THREE.SphereGeometry(.34, 22, 8, 0, TAU, 0, .9); dg.rotateX(Math.PI).translate(0, .38, 0); const dd = new THREE.Group(); dd.rotation.x = .55; dish.add(dd); dd.add(M_(dg, N.white)); dd.add(M_(cylAt(0, .24, 0, .015, .015, .36, 8), N.gun)); dd.add(new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8).translate(0, .42, 0), N.cyan));
+  dish.add(M_(cylAt(0, 0, 0, .07, .07, .08, 12), N.gun));
+  // side gun pods on trunnions (pitch)
+  const pitch = new THREE.Group(); pitch.position.set(0, 1.1, 0); yaw.add(pitch); const barrels = [];
+  for (const s of [-1, 1]) { const tr = new THREE.Mesh(cylAt(0, 0, 0, .16, .16, .14, 16).rotateZ(Math.PI / 2).translate(s * .87, 0, 0), N.gun); pitch.add(tr);
+    const pod = rbox(.36, .5, 1.0, .1); pod.translate(s * 1.12, 0, .05); pitch.add(M_(pod, N.white)); pitch.add(new THREE.Mesh(boxAt(s * 1.12, 0, .56, .3, .44, .04), N.black));
+    const br = new THREE.Group(); br.position.set(s * 1.12, 0, 0); pitch.add(br);
+    br.add(M_(zc(.11, .13, 1.9, 1.5), N.gun)); br.add(M_(zc(.16, .16, .22, 2.45), N.black));
+    for (let k = 0; k < 4; k++) br.add(new THREE.Mesh(zc(.142, .142, .05, .9 + k * .3, 20, true), N.cyan));
+    const mz = new THREE.Mesh(new THREE.CircleGeometry(.1, 16), N.cyan); mz.position.z = 2.565; br.add(mz); br.userData.tipZ = 2.57; barrels.push(br); }
   G.userData = { yaw, pitch, dish, barrels };
   return G; }
-export function makeAsteroid(seed = 3, r = 2) { initN(); const g = new THREE.IcosahedronGeometry(r, 3); const p = g.attributes.position; const R = rnd(seed); const bumps = Array.from({ length: 10 }, () => new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize());
+export function makeAsteroid(seed = 3, r = 2, detail = 3) { initN(); let g = new THREE.IcosahedronGeometry(r, detail); g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position; const R = rnd(seed); const bumps = Array.from({ length: 10 }, () => new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize());
   const v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); let k = 1; bumps.forEach(b => { k -= .22 * Math.max(0, n.dot(b) - .75) * 4; }); k += .06 * Math.sin(n.x * 9 + n.y * 7) ; v.copy(n).multiplyScalar(r * k); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); const m = new THREE.Mesh(g, N.rock); m.castShadow = true; return m; }
 export function makeDebris(n = 26, seed = 5) { initN(); const R = rnd(seed); const out = []; for (let i = 0; i < n; i++) { const s = .15 + .45 * R(); const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), N.rock); m.userData.v = new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize().multiplyScalar(6 + 12 * R()); m.userData.w = new THREE.Vector3(R(), R(), R()).multiplyScalar(6); out.push(m); } return out; }

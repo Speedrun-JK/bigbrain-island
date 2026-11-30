@@ -64,6 +64,33 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
   const SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
   const TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
+  // ---------- asteroid defense: turret tracks, shoots and blows up incoming low-poly asteroids ----------
+  const DEF = (() => { const U = TUR.userData, tw = new THREE.Vector3(), out = new THREE.Vector3(Math.sin(2.45), 0, Math.cos(2.45));
+    const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6e62, roughness: .95, flatShading: true });
+    const AST = [0, 1].map(i => { const m = Q.makeAsteroid(11 + i * 7, 2.2, 1); m.material = rockM; m.castShadow = false; m.visible = false; S.add(m); return { m, v: new THREE.Vector3(), spin: new THREE.Vector3(), alive: false, next: 1.5 + i * 3.2, hitAt: 0 }; });
+    const laserM = new THREE.MeshBasicMaterial({ color: 0x28d0ff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const lg = new THREE.CylinderGeometry(.07, .07, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5); const LAS = U.barrels.map(() => { const l = new THREE.Mesh(lg, laserM); l.visible = false; l.frustumCulled = false; S.add(l); return l; });
+    const fc = document.createElement('canvas'); fc.width = fc.height = 128; { const g = fc.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(.25, 'rgba(255,190,80,.9)'); gr.addColorStop(.6, 'rgba(255,90,20,.35)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+    const FL = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); S.add(FL); let flT = -9; const flP = new THREE.Vector3();
+    const DEB = Q.makeDebris(10, 9); DEB.forEach(d => { d.material = rockM; d.castShadow = false; d.visible = false; S.add(d); });
+    let yawC = 0, pitC = 0, fireT = -9, tgt = null, last = 0; const tmp = new THREE.Vector3(), tip = new THREE.Vector3();
+    const spawn = (a, t) => { TUR.getWorldPosition(tw); const az = (Math.random() - .5) * 1.8, el = .35 + Math.random() * .55; const d = out.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), az);
+      d.multiplyScalar(Math.cos(el)).setY(Math.sin(el)); a.m.position.copy(tw).addScaledVector(d, 150); const aim = tw.clone().add(new THREE.Vector3((Math.random() - .5) * 20, (Math.random() - .5) * 10, (Math.random() - .5) * 20));
+      a.v.copy(aim).sub(a.m.position).normalize().multiplyScalar(22 + Math.random() * 8); a.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(1.5); a.m.scale.setScalar(.7 + Math.random() * .6); a.alive = true; a.m.visible = true; };
+    return (t) => { const dt = Math.min(.05, t - last); last = t; TUR.getWorldPosition(tw);
+      for (const a of AST) { if (!a.alive) { if (t > a.next) spawn(a, t); continue; } a.m.position.addScaledVector(a.v, dt); a.m.rotation.x += a.spin.x * dt; a.m.rotation.y += a.spin.y * dt;
+        if (a.m.position.distanceTo(tw) < 12) { a.alive = false; a.m.visible = false; a.next = t + 2; } }
+      if (!tgt || !tgt.alive) { tgt = null; let bd = 120; for (const a of AST) if (a.alive) { const d = a.m.position.distanceTo(tw); if (d < bd) { bd = d; tgt = a; } } }
+      let yT = .6 * Math.sin(t * .4), pT = -.15;
+      if (tgt) { const loc = TUR.worldToLocal(tmp.copy(tgt.m.position)); yT = Math.atan2(loc.x, loc.z); pT = -Math.atan2(loc.y - 1.6, Math.hypot(loc.x, loc.z)); }
+      let dy = yT - yawC; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yawC += dy * Math.min(1, dt * 5); pitC += (Math.max(-1.2, Math.min(.2, pT)) - pitC) * Math.min(1, dt * 5);
+      U.yaw.rotation.y = yawC; U.pitch.rotation.x = pitC; U.dish.rotation.y = t * 2.2;
+      if (tgt && t - fireT > .6 && Math.abs(dy) < .06 && tgt.m.position.distanceTo(tw) < 70) { fireT = t; tgt.hitAt = t + .12; }
+      const firing = t - fireT < .22; laserM.opacity = firing ? .9 * (1 - (t - fireT) / .22) + .1 : 0;
+      LAS.forEach((l, i) => { l.visible = firing && !!tgt; if (!l.visible) return; U.barrels[i].localToWorld(tip.set(0, 0, U.barrels[i].userData.tipZ || 2.5)); l.position.copy(tip); l.lookAt(tgt.m.position); l.scale.set(1, 1, tip.distanceTo(tgt.m.position)); });
+      if (tgt && tgt.hitAt && t > tgt.hitAt) { tgt.hitAt = 0; tgt.alive = false; tgt.m.visible = false; tgt.next = t + 1.2 + Math.random() * 2.5; flT = t; flP.copy(tgt.m.position); DEB.forEach(d => { d.position.copy(flP); d.visible = true; }); tgt = null; }
+      const ex = t - flT; FL.position.copy(flP); FL.material.opacity = ex < .7 ? 1 - ex / .7 : 0; FL.scale.setScalar(4 + 16 * Math.min(1, ex / .5)); FL.visible = ex < .7;
+      DEB.forEach(d => { if (!d.visible) return; if (ex > 2.2) { d.visible = false; return; } d.position.copy(flP).addScaledVector(d.userData.v, ex); d.position.y -= 3 * ex * ex; d.rotation.set(d.userData.w.x * ex, d.userData.w.y * ex, d.userData.w.z * ex); }); }; })();
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -218,7 +245,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); TUR.userData.dish.rotation.y = t * 1.5; if (((t * 12) | 0) !== loop.f) { loop.f = (t * 12) | 0; CIN.screenTex.userData.draw(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 12) | 0) !== loop.f) { loop.f = (t * 12) | 0; CIN.screenTex.userData.draw(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, cc.setRGB(1, .55 + .45 * k, .2 + .6 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
