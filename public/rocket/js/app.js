@@ -129,7 +129,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const who = NAME[n] ? '@' + NAME[n] : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
     $('cDeck').textContent = 10 - ring0.deck; const radii = [...new Set(RU.layout.filter(L => L.deck === ring0.deck).map(L => L.r))].sort((a, b) => b - a); $('cRing').textContent = radii.indexOf(ring0.r) + 1;
     $('tag').className = g ? 'g' : ''; $('tag').textContent = NAME[n] ? '@' + NAME[n] : 'SEAT #' + n;
-    history.replaceState(null, '', NAME[n] ? '?u=' + encodeURIComponent(NAME[n]) : '?seat=' + n); if (g && NAME[n]) confetti();
+    history.replaceState(null, '', new URL(NAME[n] ? '?u=' + encodeURIComponent(NAME[n]) : '?seat=' + n, location.href).href); if (g && NAME[n]) confetti();
     if (!NAME[n]) toast(g ? 'A secret seat… follow to claim one 👀' : 'This seat is free — follow to claim it!');
   }
   function confetti() { for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = ['#ffd23a', '#ff8a2a', '#fff0b0', '#e2a21a'][i % 4];
@@ -137,8 +137,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   function backToRocket() { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); $('tag').classList.add('hidden');
     const t = (performance.now() - T0) / 1000; const p = tourPose(t); flyTo(p.p, p.g, 1.8); fly.after = 'tour'; history.replaceState(null, '', location.pathname); }
   $('cardX').onclick = () => $('card').classList.add('hidden'); $('tour').onclick = backToRocket; $('home').onclick = () => { $('ucard').classList.add('hidden'); backToRocket(); };
-  $('share').onclick = async () => { const url = location.origin + location.pathname + '?u=' + encodeURIComponent(NAME[sel]); const txt = `I'm on the rocket to the Moon 🚀 Seat #${sel}`;
-    try { if (navigator.share) await navigator.share({ title: 'My seat 🚀', text: txt, url }); else { await navigator.clipboard.writeText(url); toast('Link copied!'); } } catch (e) {} };
+  async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) {} try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; } }
+  $('share').onclick = async () => { if (!sel) return; const url = new URL('?u=' + encodeURIComponent(NAME[sel]), location.href).href; const txt = `I'm on the rocket to the Moon 🚀 Seat #${sel} — find yours:`;
+    if (MOBILE && navigator.share) { try { await navigator.share({ title: 'My seat 🚀', text: txt, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    toast((await copyText(txt + ' ' + url)) ? '✅ Link copied! Paste it in your story or DMs' : url); };
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.add('hidden'), 1800); }
 
   // ---------- search ----------
