@@ -22,7 +22,7 @@ export function nameTex(p, sub = 'ROCKET', w = 2048, h = 400) { const P = PLAT[p
   g.font = `${Math.round(h * .5)}px Anton, Impact, sans-serif`; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(P.name + ' ' + sub, h * 1.05, h * .52);
   return tex(c); }
 // livery on a rocket: colour band rings + vertical hull lettering on both sides
-export function addLivery(rocket, p) { const P = PLAT[p]; const G = new THREE.Group(); rocket.add(G);
+export function addLivery(rocket, p, opts = {}) { const P = PLAT[p]; const G = new THREE.Group(); rocket.add(G);
   const [bc, bg] = cv(2048, 64); bg.fillStyle = gradient(bg, 0, 0, 2048, 0, P.grad.concat(P.grad.slice().reverse())); bg.fillRect(0, 0, 2048, 64);
   const bandM = new THREE.MeshStandardMaterial({ map: tex(bc), roughness: .45, emissive: 0xffffff, emissiveMap: tex(bc), emissiveIntensity: .15 });
   for (const [y, h] of [[42.6, 1.4], [6.2, .9]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(RR + .07, RR + .07, h, 96, 1, true), bandM); b.position.y = y; G.add(b); }
@@ -31,7 +31,7 @@ export function addLivery(rocket, p) { const P = PLAT[p]; const G = new THREE.Gr
   g.fillStyle = gradient(g, -1500, 0, 1500, 0, P.grad); g.font = '330px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(P.name, 0, -40);
   g.fillStyle = '#1d2230'; g.font = '110px Anton, Impact, sans-serif'; g.fillText('ROCKET', 0, 175); g.restore();
   const lt = tex(c); const lm = new THREE.MeshStandardMaterial({ map: lt, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 });
-  for (const th of [1.62, -1.62]) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(RR + .05, RR + .05, 30, 24, 1, true, th - .27, .54), lm); seg.position.y = 24; G.add(seg); }
+  if (opts.letters !== false) for (const th of (opts.thetas || [1.62, -1.62])) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(RR + .05, RR + .05, 30, 24, 1, true, th - .27, .54), lm); seg.position.y = 24; G.add(seg); }
   return G; }
 // floating label sprite
 export function labelSprite(p, line2 = '', scale = 1) { const P = PLAT[p]; const [c, g] = cv(1024, 300); g.fillStyle = 'rgba(10,12,20,.82)';

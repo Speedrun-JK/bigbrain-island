@@ -6,6 +6,7 @@ import * as X from './models32.js';
 import * as Q from './models33.js';
 import * as K4 from './models34.js';
 import * as L5 from './models35.js';
+import * as K6 from './models36.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
 const YTURL = 'https://www.youtube.com/@Gemerasy';
@@ -96,7 +97,8 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   { const arm = new THREE.Mesh(MD.merge([MD.boxAt(-11, 96, -8, 22, 2.6, 3), MD.boxAt(-11, 97.6, -8, 22, .3, 3.2)]), MD.M.tower); arm.castShadow = true; S.add(arm); }
   setLoad(.65); await sleep(30);
   // upgrades (Instagram rocket: all built; YouTube rocket starts clean)
-  let BOOST, FLAPS, SHIELD, HUB, FOOD, GAR, ARC, CIN, DON, SOLAR, TUR, GEAR, LOUNGE, MC, POD, DEF = () => {};
+  let BOOST, FLAPS, SHIELD, HUB, FOOD, GAR, ARC, CIN, DON, SOLAR, TUR, GEAR, LOUNGE, MC, POD, MED, NAV, YB, YF, DEF = () => {};
+  if (YT) { YB = X.addBoosters(ROCK); YB.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); YF = K6.addFins(ROCK); YF.set(1); }
   if (!YT) {
   BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
@@ -105,7 +107,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
   SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
   TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
-  GEAR = K4.addLandingGear(ROCK); LOUNGE = K4.upgradeArcade(ARC); MC = K4.addMissionControl(ROCK, '__jose__277__', 'nanakojonhyiraagyeman'); POD = K4.addGunnerPod(TUR, 'mxjhail.1');
+  GEAR = K4.addLandingGear(ROCK); LOUNGE = K4.upgradeArcade(ARC); MC = K4.addMissionControl(ROCK, '__jose__277__', 'nanakojonhyiraagyeman'); POD = K4.addGunnerPod(TUR, 'mxjhail.1'); MED = K6.addMedBay(ROCK, ['eason82305', 'lukikm_']); NAV = K6.addNavigator(MC.deck, 'vasudev.k.nair');
   // ---------- asteroid defense: turret tracks, shoots and blows up incoming low-poly asteroids ----------
   DEF = (() => { const U = TUR.userData, tw = new THREE.Vector3(), out = new THREE.Vector3(Math.sin(2.45), 0, Math.cos(2.45));
     const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6e62, roughness: .95, flatShading: true });
@@ -134,7 +136,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       const ex = t - flT; FL.position.copy(flP); FL.material.opacity = ex < .7 ? 1 - ex / .7 : 0; FL.scale.setScalar(4 + 16 * Math.min(1, ex / .5)); FL.visible = ex < .7;
       DEB.forEach(d => { if (!d.visible) return; if (ex > 2.2) { d.visible = false; return; } d.position.copy(flP).addScaledVector(d.userData.v, ex); d.position.y -= 3 * ex * ex; d.rotation.set(d.userData.w.x * ex, d.userData.w.y * ex, d.userData.w.z * ex); }); }; })();
   }
-  L5.addLivery(ROCK, P); { const bb = L5.padBillboard(P); bb.position.set(-8, .55, 47); S.add(bb); }
+  L5.addLivery(ROCK, P, { letters: YT }); { const bb = L5.padBillboard(P); bb.position.set(-8, .55, 47); S.add(bb); }
   if (YT) { RU.plume.userData.set(0, 0); MD.M.bellIn.emissiveIntensity = 0; }
   // the other platform's rocket on the twin pad (desktop only — phones keep memory for the main rocket)
   if (!MOBILE) { const TX = 235, TZ = -175; const N2 = Z.makeRocket(); N2.position.set(TX, 16.4, TZ); N2.userData.heroes.forEach(h => h.visible = false); N2.userData.plume.userData.set(0, 0); L5.addLivery(N2, OTHER); S.add(N2);
@@ -256,7 +258,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   q.addEventListener('blur', () => setTimeout(() => sugg.innerHTML = '', 150));
 
   // ---------- upgrades: pins + click to see who asked for it ----------
-  const UPG = YT ? [] : [
+  const UPG = YT ? [
+    { name: 'BOOSTERS', icon: '🚀', by: ['NOTNOOBs个', 'rheaumel3116', 'space_astroid-sd', '+ ~45 more'], objs: YB, pin: () => YB[0], yt: 1 },
+    { name: 'FINS', icon: '🪽', by: ['space_astroid-sd', 'cruz-l6e', 'JyotirmayeePanda-w6l', '+ more'], objs: YF.fins, pin: () => YF.fins[0], yt: 1 },
+  ] : [
+    { name: 'MED BAY', icon: '🩺', by: ['eason82305', 'lukikm_'], objs: [MED.deck], pin: () => MED.deck },
+    { name: 'NAVIGATOR', icon: '🧭', by: ['vasudev.k.nair'], objs: [NAV.root], pin: () => NAV.root },
     { name: '4 HYPER BOOSTERS', icon: '🚀', by: ['itsyo.urace', 'leolang13', 'zyjahn', 'vikas_raj_4067', 'its_me_udeep', 'cskhero7'], objs: BOOST, pin: () => BOOST[0] },
     { name: 'PIZZA OVEN', icon: '🍕', by: ['mark_sebastian___'], objs: [FOOD.pizza], pin: () => FOOD.pizza, dy: 3.2 },
     { name: 'HOTDOG STAND', icon: '🌭', by: ['benjamin1235373'], objs: [FOOD.hotdog], pin: () => FOOD.hotdog },
@@ -285,7 +292,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const c = u.center(), o = u.back ? new THREE.Vector3(-.6, 0, -.8) : new THREE.Vector3(c.x, 0, c.z).normalize(); box.makeEmpty(); u.objs.forEach(ob => box.expandByObject(ob)); box.getSize(sz);
     const d = Math.min(120, Math.max(10, sz.length() * 1.3)); flyTo(c.clone().addScaledVector(o.lengthSq() > .01 ? o : new THREE.Vector3(0, 0, 1), d).add(new THREE.Vector3(0, d * .35, 0)), c, 1.8);
     const k = $('ucard'); k.classList.remove('hidden'); k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
-    $('uName').textContent = u.icon + ' ' + u.name; $('uBy').innerHTML = ''; u.by.forEach(n => { const a = document.createElement('a'); a.href = 'https://www.instagram.com/' + n + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '@' + n; $('uBy').appendChild(a); }); }
+    $('uName').textContent = u.icon + ' ' + u.name; $('uBy').innerHTML = ''; u.by.forEach(n => { const a = document.createElement(n.startsWith('+') ? 'span' : 'a'); if (!n.startsWith('+')) { a.href = u.yt ? 'https://www.youtube.com/@' + n : 'https://www.instagram.com/' + n + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '@' + n; } else a.textContent = n; $('uBy').appendChild(a); }); }
   $('ucardX').onclick = () => $('ucard').classList.add('hidden');
   // click on the 3D model itself
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
@@ -314,7 +321,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    if (!YT) { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    if (!YT) { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
