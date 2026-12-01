@@ -10,8 +10,8 @@ import * as K6 from './models36.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
 const YTURL = 'https://www.youtube.com/@Gemerasy';
-const PLATQ = new URLSearchParams(location.search).get('p'); const P = PLATQ === 'yt' ? 'yt' : 'ig', YT = P === 'yt', OTHER = YT ? 'ig' : 'yt';
-const DATA = { ig: './data/seats.json', yt: './data/seats_yt.json' }; const PQ = YT ? '?p=yt&' : '?';
+const PLATQ = new URLSearchParams(location.search).get('p'); let P = PLATQ === 'yt' ? 'yt' : 'ig', YT = P === 'yt', OTHER = YT ? 'ig' : 'yt';
+const DATA = { ig: './data/seats.json', yt: './data/seats_yt.json' }; let PQ = YT ? '?p=yt&' : '?';
 document.documentElement.dataset.plat = P;
 const $ = (id) => document.getElementById(id);
 const STEPS = ['Welding the hull…', 'Installing 5,000 seats…', 'Bolting on the boosters…', 'Firing up the pizza oven…', 'Seating the passengers…', 'Fueling up…', 'Ready for launch!'];
@@ -21,10 +21,13 @@ const setLoad = (k) => { ldT = Math.max(ldT, k); };
   const el = $('ldfill'); if (el) { el.style.width = (k * 100).toFixed(1) + '%'; $('ldpct').textContent = Math.round(k * 100) + '%'; $('ldrk').style.left = (k * 100).toFixed(1) + '%'; const st = STEPS[Math.min(STEPS.length - 1, Math.floor(k * (STEPS.length - 1)))]; if ($('ldstep').textContent !== st) $('ldstep').textContent = st; }
   requestAnimationFrame(ldTick); })();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-$('igLink').href = $('igLink2').href = IG;
-if (YT) { if (YTURL) { $('igLink').href = $('igLink2').href = YTURL; } else $('igLink').style.display = 'none'; $('igLink2').textContent = 'the YouTube video'; $('igLink2').removeAttribute('href');
-  document.querySelector('#notfound .nf-s').innerHTML = 'Subscribe and <b>comment under the latest YouTube episode</b> to get your name on a seat!'; document.querySelector('.ig span').textContent = 'SUBSCRIBE = YOUR SEAT'; }
-document.querySelectorAll('#plat a').forEach(a => { a.classList.toggle('on', a.dataset.p === P); a.onclick = (e) => { e.preventDefault(); if (a.dataset.p !== P) location.href = new URL(a.dataset.p === 'yt' ? '?p=yt' : './', location.href).href; }; });
+const NF0 = document.querySelector('#notfound .nf-s').innerHTML, IGB0 = document.querySelector('.ig span').textContent;
+function applyLinks() { document.documentElement.dataset.plat = P; const nf = document.querySelector('#notfound .nf-s');
+  if (YT) { $('igLink').href = YTURL; nf.innerHTML = 'Subscribe and <b>comment under the latest YouTube episode</b> to get your name on a seat!'; document.querySelector('.ig span').textContent = 'SUBSCRIBE = YOUR SEAT'; }
+  else { nf.innerHTML = NF0; $('igLink').href = $('igLink2').href = IG; document.querySelector('.ig span').textContent = IGB0; }
+  document.querySelectorAll('#plat a').forEach(a => a.classList.toggle('on', a.dataset.p === P)); }
+applyLinks();
+document.querySelectorAll('#plat a').forEach(a => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.p === P) return; if (window.__setPlat) window.__setPlat(a.dataset.p); else location.href = new URL(a.dataset.p === 'yt' ? '?p=yt' : './', location.href).href; }; });
 
 // ---------- renderer ----------
 const canvas = $('c');
@@ -33,7 +36,7 @@ let CRASHED = false; try { CRASHED = sessionStorage.getItem('rk_loading') === '1
 const ULTRA = CRASHED; // last load never finished (tab ran out of memory) -> lightest mode
 const MAXT = ULTRA ? 512 : (MOBILE ? 1024 : 8192);
 const R = new THREE.WebGLRenderer({ canvas, antialias: !ULTRA, powerPreference: 'high-performance' });
-let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.25 : 1.5)); R.setPixelRatio(DPR);
+let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.1 : 1.25)); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = !ULTRA; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const cam = new THREE.PerspectiveCamera(45, 1, .5, 40000);
@@ -42,7 +45,8 @@ addEventListener('resize', resize); resize();
 const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 1.5; controls.maxDistance = 260; controls.enablePan = false;
 
 (async () => {
-  const [, data] = await Promise.all([Promise.race([document.fonts.load('64px Anton'), sleep(1200)]), fetch(DATA[P], { cache: 'no-store' }).then(r => r.json())]); setLoad(.25);
+  const [, dIG, dYT] = await Promise.all([Promise.race([document.fonts.load('64px Anton'), sleep(1200)]), fetch(DATA.ig, { cache: 'no-store' }).then(r => r.json()), fetch(DATA.yt, { cache: 'no-store' }).then(r => r.json())]); setLoad(.25);
+  const DAT = { ig: dIG, yt: dYT }; let data = DAT[P];
   { const f = data.seats.filter(x => x[1]).length; const e = $('ldstats'); if (e) e.innerHTML = (YT ? 'YouTube rocket · ' : 'Instagram rocket · ') + '<b>' + data.seats.filter(x => x[1] || x[3]).length.toLocaleString() + '</b> / 5,000 seats · <b>' + data.fuel.toLocaleString() + ' L</b> fuel'; }
   await sleep(30);
   Z.initMat(); X.initMat2(); setLoad(.4); await sleep(30);
@@ -62,9 +66,9 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   { const tmp = new THREE.Scene(); tmp.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), skyMat())); const gl = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); gl.rotation.x = -Math.PI / 2; gl.position.y = -5; tmp.add(gl); S.environment = pm.fromScene(tmp, .04).texture; }
   S.fog = new THREE.Fog(0xd9c7a8, 700, 7000);
   const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
-  { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; S.add(sun, sun.target);
+  { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; sun.shadow.normalBias = .06; S.add(sun, sun.target);
   S.add(new THREE.HemisphereLight(0x9fb4e0, 0x6e6a48, 1.05));
-  { K6.addGround(S, [[-8, -4], [235, -175]], MOBILE ? { tex: 512, blades: 7000, seg: 120, trees: 220 } : {});
+  { K6.addGround(S, [[-8, -4], [105, 0]], MOBILE ? { tex: 512, blades: 7000, seg: 90, trees: 140 } : { seg: 150, trees: 260 });
     // square launch platform (everything around the rocket sits on it)
     const PX = -8, PZ = -4, PH = 50; const ct = MD.M.concrete.map.clone(); ct.needsUpdate = true; ct.repeat.set(10, 10);
     const pad = new THREE.Mesh(new THREE.BoxGeometry(PH * 2, .8, PH * 2), new THREE.MeshStandardMaterial({ map: ct, color: 0x9a948a, roughness: .9 })); pad.position.set(PX, .15, PZ); pad.receiveShadow = true; S.add(pad);
@@ -91,15 +95,21 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       S.add(new THREE.Mesh(MD.merge(sad), new THREE.MeshStandardMaterial({ color: 0x3a3f48, metalness: .5, roughness: .5 }))); S.add(new THREE.Mesh(MD.merge(pipe), new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: .9, roughness: .25 }))); }
   }
   setLoad(.5); await sleep(30);
-  const ROCK = Z.makeRocket(); ROCK.position.y = 16.4; S.add(ROCK); const RU = ROCK.userData; RU.heroes.forEach(h => h.visible = false);
+  let ROCK = Z.makeRocket(); ROCK.position.y = 16.4; S.add(ROCK); let RU = ROCK.userData; const ROCK_IG = ROCK; RU.heroes.forEach(h => h.visible = false);
   const MOUNT = Z.makeMount(); S.add(MOUNT);
   const TOWER = MD.makeTower({ H: 104 }); TOWER.position.set(-30, 0, -8); TOWER.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); S.add(TOWER);
   { const arm = new THREE.Mesh(MD.merge([MD.boxAt(-11, 96, -8, 22, 2.6, 3), MD.boxAt(-11, 97.6, -8, 22, .3, 3.2)]), MD.M.tower); arm.castShadow = true; S.add(arm); }
   setLoad(.65); await sleep(30);
   // upgrades (Instagram rocket: all built; YouTube rocket starts clean)
   let BOOST, FLAPS, SHIELD, HUB, FOOD, GAR, ARC, CIN, DON, SOLAR, TUR, GEAR, LOUNGE, MC, POD, MED, NAV, YB, YF, DEF = () => {};
-  if (YT) { YB = X.addBoosters(ROCK); YB.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); YF = K6.addFins(ROCK); YF.set(1); }
-  if (!YT) {
+  // YouTube rocket right next to the Instagram one
+  const YTX = 105; const ROCK_YT = Z.makeRocket(); ROCK_YT.position.set(YTX, 16.4, 0); ROCK_YT.userData.heroes.forEach(h => h.visible = false); S.add(ROCK_YT);
+  { const M2 = Z.makeMount(); M2.position.set(YTX, 0, 0); S.add(M2); const ct = MD.M.concrete.map.clone(); ct.needsUpdate = true; ct.repeat.set(8, 8);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(84, .8, 84), new THREE.MeshStandardMaterial({ map: ct, color: 0x9a948a, roughness: .9 })); p2.position.set(YTX, .15, 0); p2.receiveShadow = true; S.add(p2);
+    const T2 = MD.makeTower({ H: 104 }); T2.position.set(YTX + 8, 0, -30); T2.rotation.y = -Math.PI / 2; T2.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); S.add(T2);
+    const arm2 = new THREE.Mesh(MD.merge([MD.boxAt(YTX + 8, 96, -19, 3, 2.6, 22), MD.boxAt(YTX + 8, 97.6, -19, 3.2, .3, 22)]), MD.M.tower); arm2.castShadow = true; S.add(arm2); }
+  YB = X.addBoosters(ROCK_YT); YB.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); YF = K6.addFins(ROCK_YT); YF.set(1);
+  {
   BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
   FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); RU.plume.userData.set(0, 0); BOOST.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); MD.M.bellIn.emissiveIntensity = 0; GAR.door.scale.y = .1;
@@ -136,13 +146,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       const ex = t - flT; FL.position.copy(flP); FL.material.opacity = ex < .7 ? 1 - ex / .7 : 0; FL.scale.setScalar(4 + 16 * Math.min(1, ex / .5)); FL.visible = ex < .7;
       DEB.forEach(d => { if (!d.visible) return; if (ex > 2.2) { d.visible = false; return; } d.position.copy(flP).addScaledVector(d.userData.v, ex); d.position.y -= 3 * ex * ex; d.rotation.set(d.userData.w.x * ex, d.userData.w.y * ex, d.userData.w.z * ex); }); }; })();
   }
-  L5.addLivery(ROCK, P, { letters: YT }); { const bb = L5.padBillboard(P); bb.position.set(-8, .55, 47); S.add(bb); }
-  if (YT) { RU.plume.userData.set(0, 0); MD.M.bellIn.emissiveIntensity = 0; }
-  // the other platform's rocket on the twin pad (desktop only — phones keep memory for the main rocket)
-  if (!MOBILE) { const TX = 235, TZ = -175; const N2 = Z.makeRocket(); N2.position.set(TX, 16.4, TZ); N2.userData.heroes.forEach(h => h.visible = false); N2.userData.plume.userData.set(0, 0); L5.addLivery(N2, OTHER); S.add(N2);
-    const M2 = Z.makeMount(); M2.position.set(TX, 0, TZ); S.add(M2); const p2 = new THREE.Mesh(new THREE.BoxGeometry(80, .8, 80), new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: .9 })); p2.position.set(TX, .15, TZ); p2.receiveShadow = true; S.add(p2);
-    const bb2 = L5.padBillboard(OTHER); bb2.position.set(TX, .55, TZ + 42); S.add(bb2);
-    fetch(DATA[OTHER], { cache: 'no-store' }).then(r => r.json()).then(d => { const f = d.seats.filter(x => x[1] || x[3]).length; const lab = L5.labelSprite(OTHER, f.toLocaleString() + ' / 5,000 SEATS · ' + d.fuel.toLocaleString() + ' L', 1.4); lab.position.set(TX, 128, TZ); S.add(lab); }).catch(() => {}); }
+  L5.addLivery(ROCK_IG, 'ig', { letters: false }); { const bb = L5.padBillboard('ig'); bb.position.set(-8, .55, 47); S.add(bb); }
+  L5.addLivery(ROCK_YT, 'yt', { letters: true }); { const bb = L5.padBillboard('yt'); bb.position.set(YTX, .55, 45); S.add(bb); }
+  ROCK_YT.userData.plume.userData.set(0, 0);
+  const LAB = {}; for (const [k, x] of [['ig', 0], ['yt', YTX]]) { const d = DAT[k], f = d.seats.filter(e => e[1] || e[3]).length; LAB[k] = L5.labelSprite(k, f.toLocaleString() + ' / 5,000 SEATS · ' + d.fuel.toLocaleString() + ' L', 1.4); LAB[k].position.set(x, 128, 0); S.add(LAB[k]); LAB[k].visible = k !== P; }
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -155,17 +162,20 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   await sleep(16);
 
   // ---------- seats ----------
-  const NAME = {}, GOLD = new Set(), BYUSER = new Map(), ANON = new Set(); let filled = 0;
-  for (const [n, u, g, a] of data.seats) { if (g) GOLD.add(n); if (u) { NAME[n] = u; BYUSER.set(u.toLowerCase(), n); filled++; } else if (a) { ANON.add(n); filled++; } }
+  function mkPlat(p, R0, d) { const L = { p, ROCK: R0, RU: R0.userData, data: d, NAME: {}, GOLD: new Set(), BYUSER: new Map(), ANON: new Set(), filled: 0, PLATES: [] };
+    for (const [n, u, g, a] of d.seats) { if (g) L.GOLD.add(n); if (u) { L.NAME[n] = u; L.BYUSER.set(u.toLowerCase(), n); L.filled++; } else if (a) { L.ANON.add(n); L.filled++; } } L.users = [...L.BYUSER.keys()]; return L; }
+  const PL = { ig: mkPlat('ig', ROCK_IG, DAT.ig), yt: mkPlat('yt', ROCK_YT, DAT.yt) };
+  let NAME, GOLD, BYUSER, ANON, PLATES, users, filled;
+  function bind(L) { P = L.p; YT = P === 'yt'; OTHER = YT ? 'ig' : 'yt'; PQ = YT ? '?p=yt&' : '?'; ROCK = L.ROCK; RU = L.RU; data = L.data; NAME = L.NAME; GOLD = L.GOLD; BYUSER = L.BYUSER; ANON = L.ANON; PLATES = L.PLATES; users = L.users; filled = L.filled; }
+  bind(PL[P]);
   const EMPTY = new THREE.Color(0x56637d), FULL = new THREE.Color(0xff8a2a), FULLY = new THREE.Color(0xff2a3a), GC = new THREE.Color(0xfff27a), m4 = new THREE.Matrix4(), s1 = new THREE.Vector3(), cc = new THREE.Color();
-  function paintSeats() { for (let i = 0; i < Z.NSEAT; i++) { const n = i + 1; const hid = RU.heroIdx && RU.heroIdx.has(i); const [pp, qq] = RU.base[i]; s1.setScalar(hid ? 1e-4 : 1); m4.compose(pp, qq, s1);
+  function paintSeats(L = PL[P]) { const { RU, GOLD, NAME, ANON } = L, YT = L.p === 'yt'; for (let i = 0; i < Z.NSEAT; i++) { const n = i + 1; const hid = RU.heroIdx && RU.heroIdx.has(i); const [pp, qq] = RU.base[i]; s1.setScalar(hid ? 1e-4 : 1); m4.compose(pp, qq, s1);
       RU.frames.setMatrixAt(i, m4); RU.cush.setMatrixAt(i, m4); RU.cush.setColorAt(i, GOLD.has(n) ? GC : (NAME[n] || ANON.has(n) ? (YT ? FULLY : FULL) : EMPTY)); }
     RU.frames.instanceMatrix.needsUpdate = RU.cush.instanceMatrix.needsUpdate = true; RU.cush.instanceColor.needsUpdate = true; }
-  paintSeats();
-  const PLATES = [];
+  paintSeats(PL.ig); paintSeats(PL.yt);
   // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
   try { await document.fonts.load('48px Anton'); } catch (e) {}
-  { const CW = MOBILE ? 128 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
+  async function buildPlates(L) { if (L.pb) return; L.pb = 1; const { RU, NAME, GOLD, PLATES, ROCK } = L; const CW = MOBILE ? 128 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
     const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
     for (let a0 = 0; a0 < list.length; a0 += PER) { const chunk = list.slice(a0, a0 + PER); const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center';
       const pos = [], uv = [], idx = [];
@@ -180,12 +190,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
             v.set(dx, dy, 0).applyQuaternion(ry).add(new THREE.Vector3(px, py, pz)).applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
           idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.minFilter = THREE.LinearMipmapLinearFilter; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.minFilter = THREE.LinearMipmapLinearFilter; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); await sleep(0); }
   }
   // ---------- performance: drop extra lights, small shadow casters ----------
-  RU.frames.castShadow = RU.cush.castShadow = false; RU.frames.receiveShadow = RU.cush.receiveShadow = false;
+  for (const L of [PL.ig, PL.yt]) { L.RU.frames.castShadow = L.RU.cush.castShadow = false; L.RU.frames.receiveShadow = L.RU.cush.receiveShadow = false; }
   { const kill = []; S.traverse(o => { if (o.isPointLight || o.isSpotLight) kill.push(o); }); kill.forEach(o => o.parent && o.parent.remove(o)); }
-  ROCK.traverse(o => { if (o.isMesh && o !== RU.frames && o !== RU.cush) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.5) o.castShadow = false; } });
+  for (const L of [PL.ig, PL.yt]) L.ROCK.traverse(o => { if (o.isMesh && o !== L.RU.frames && o !== L.RU.cush) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.5) o.castShadow = false; } });
   // highlight marker
   const MK = new THREE.Group(); ROCK.add(MK); MK.visible = false;
   const ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: .9, depthWrite: false }); const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; MK.add(ring);
@@ -194,18 +204,19 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(.16, .34, 16), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a10, emissiveIntensity: .8 })); arrow.rotation.x = Math.PI; MK.add(arrow);
 
   // ---------- stats ----------
-  $('stEp').textContent = 'EP. ' + data.episode; $('stSeats').textContent = filled.toLocaleString() + ' / 5,000'; $('barSeats').style.width = (filled / 50) + '%';
+  function applyStats() { $('stEp').textContent = 'EP. ' + data.episode; $('stSeats').textContent = filled.toLocaleString() + ' / 5,000'; $('barSeats').style.width = (filled / 50) + '%';
   $('stFuel').textContent = data.fuel.toLocaleString() + ' L'; $('barFuel').style.width = Math.max(1, data.fuel / 384) + '%';
-  RU.setFuel(Math.max(.0006, data.fuel / 38400));
+  } applyStats();
+  for (const L of [PL.ig, PL.yt]) L.RU.setFuel(Math.max(.0006, L.data.fuel / 38400));
 
   // ---------- camera tour + fly ----------
-  let mode = 'tour', fly = null, sel = null; const T0 = performance.now();
-  const tourPose = (t) => { const a = .35 + t * .06; return { p: new THREE.Vector3(150 * Math.sin(a), 46 + 10 * Math.sin(t * .2), 150 * Math.cos(a)), g: new THREE.Vector3(0, 58, 0) }; };
+  let mode = 'tour', fly = null, sel = null; let T0 = performance.now();
+  const tourPose = (t) => { const a = .35 + t * .06; const oth = PL[OTHER].ROCK.position, ox = ROCK.position.x * .72 + oth.x * .28, oz = ROCK.position.z * .72 + oth.z * .28; return { p: new THREE.Vector3(ox + 175 * Math.sin(a), 50 + 10 * Math.sin(t * .2), oz + 175 * Math.cos(a)), g: new THREE.Vector3(ox, 56, oz) }; };
   { const p = tourPose(0); cam.position.copy(p.p); controls.target.copy(p.g); }
   controls.addEventListener('start', () => { if (mode === 'tour') mode = 'free'; });
   const ease = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   function flyTo(p, g, dur = 1.8) { fly = { p0: cam.position.clone(), g0: controls.target.clone(), p1: p, g1: g, t0: performance.now(), d: dur * 1000 }; mode = 'fly'; controls.enabled = false; }
-  function seatView(n) { const i = n - 1, s = RU.layout[i]; const [pp] = RU.base[i]; const W = new THREE.Vector3(pp.x, pp.y + 16.4, pp.z); const o = new THREE.Vector3(Math.sin(s.a), 0, Math.cos(s.a));
+  function seatView(n) { const i = n - 1, s = RU.layout[i]; const [pp] = RU.base[i]; const W = new THREE.Vector3(pp.x + ROCK.position.x, pp.y + 16.4, pp.z + ROCK.position.z); const o = new THREE.Vector3(Math.sin(s.a), 0, Math.cos(s.a));
     const aa = Math.atan2(Math.sin(s.a), Math.cos(s.a)); const inCut = Math.abs(aa) < Z.CUT / 2 - .06 && s.r > 8.5;
     let P, G; if (inCut) { P = W.clone().addScaledVector(o, 4.4).add(new THREE.Vector3(0, 2.6, 0)); G = W.clone().add(new THREE.Vector3(0, 1.1, 0)); }
     else if (s.r > 8.5) { P = W.clone().addScaledVector(o, -1.8).add(new THREE.Vector3(0, 2.5, 0)); G = W.clone().add(new THREE.Vector3(0, .95, 0)); }
@@ -235,7 +246,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.add('hidden'), 1800); }
 
   // ---------- search ----------
-  const users = [...BYUSER.keys()]; const q = $('q'), sugg = $('sugg'); let cur = [], on = 0;
+  const q = $('q'), sugg = $('sugg'); let cur = [], on = 0;
   const norm = (s) => s.trim().toLowerCase().replace(/^@/, '');
   const seatNum = (v) => { const m = v.trim().replace(/^seat\s*/i, '').match(/^#?(\d{1,4})$/); const n = m ? parseInt(m[1], 10) : 0; return n >= 1 && n <= 5000 ? n : 0; };
   if (MOBILE) q.placeholder = 'Your @username or seat #';
@@ -248,8 +259,8 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   function choose(u) { sugg.innerHTML = ''; q.blur(); const n = BYUSER.get(u); q.value = '@' + NAME[n]; select(n); }
   function submit() { const s = norm(q.value); if (!s) return; { const sn = seatNum(q.value); if (sn) { sugg.innerHTML = ''; q.blur(); return select(sn); } } if (BYUSER.has(s)) return choose(s); if (cur.length) return choose(cur[on]);
     sugg.innerHTML = ''; $('card').classList.add('hidden');
-    otherHas(s).then(hit => { if (hit) { toast('Found you on the ' + (YT ? 'Instagram' : 'YouTube') + ' rocket — switching… 🚀'); setTimeout(() => location.href = new URL((OTHER === 'yt' ? '?p=yt&' : '?') + 'u=' + encodeURIComponent(hit), location.href).href, 900); }
-      else { $('notfound').classList.remove('hidden'); setTimeout(() => $('notfound').classList.add('hidden'), 5000); } }); }
+    if (PL[OTHER].BYUSER.has(s)) { toast('Found you on the ' + (OTHER === 'yt' ? 'YouTube' : 'Instagram') + ' rocket 🚀'); setPlat(OTHER, false); return choose(s); }
+    $('notfound').classList.remove('hidden'); setTimeout(() => $('notfound').classList.add('hidden'), 5000); }
   let OTH = null; async function otherHas(s) { try { if (!OTH) OTH = await (await fetch(DATA[OTHER], { cache: 'no-store' })).json(); const r = OTH.seats.find(x => x[1] && x[1].toLowerCase() === s); return r ? r[1] : null; } catch (e) { return null; } }
   q.addEventListener('input', render); $('go').onclick = submit;
   const qn = $('qn'); const seatGo = () => { const n = parseInt(qn.value, 10); if (!(n >= 1 && n <= 5000)) { toast('Seats go from 1 to 5,000'); return; } qn.blur(); select(n); };
@@ -258,10 +269,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   q.addEventListener('blur', () => setTimeout(() => sugg.innerHTML = '', 150));
 
   // ---------- upgrades: pins + click to see who asked for it ----------
-  const UPG = YT ? [
-    { name: 'BOOSTERS', icon: '🚀', by: ['NOTNOOBs个', 'rheaumel3116', 'space_astroid-sd', '+ ~45 more'], objs: YB, pin: () => YB[0], yt: 1 },
-    { name: 'FINS', icon: '🪽', by: ['space_astroid-sd', 'cruz-l6e', 'JyotirmayeePanda-w6l', '+ more'], objs: YF.fins, pin: () => YF.fins[0], yt: 1 },
-  ] : [
+  const UPG_YT = [
+    { name: 'BOOSTERS', icon: '🚀', by: ["AndrewCamacho-q2b", "AllS-dz5xe", "xueqiren1492", "Miner-g6s", "NOTNOOBs", "rheaumel3116", "space_astroid-sd", "amandakeevill2174", "hayden610", "patrickmilligan-i6z", "Cutie-Four", "roblox_obby2003", "PratimaSoreng-g4u8f", "chelle.0818", "+ 21 more"], objs: YB, pin: () => YB[0], yt: 1 },
+    { name: 'FINS', icon: '🪽', by: ["space_astroid-sd", "JyotirmayeePanda-w6l", "aimeelicerio1821", "JulianWaters-z7z", "ntekecoangae1505", "SAMPADas-q8x"], objs: YF.fins, pin: () => YF.fins[0], yt: 1 },
+  ]; const UPG_IG = [
     { name: 'MED BAY', icon: '🩺', by: ['eason82305', 'lukikm_'], objs: [MED.deck], pin: () => MED.deck },
     { name: 'NAVIGATOR', icon: '🧭', by: ['vasudev.k.nair'], objs: [NAV.root], pin: () => NAV.root },
     { name: '4 HYPER BOOSTERS', icon: '🚀', by: ['itsyo.urace', 'leolang13', 'zyjahn', 'vikas_raj_4067', 'its_me_udeep', 'cskhero7'], objs: BOOST, pin: () => BOOST[0] },
@@ -283,13 +294,13 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'GUNNER SEAT', icon: '🎯', by: ['mxjhail.1'], objs: [POD], pin: () => POD },
     { name: 'ASTEROID DEFENSE TURRET', icon: '☄️', by: ['mxjhail.1', 'satturn_0211'], objs: [TUR], pin: () => TUR },
     { name: 'FLAPS', icon: '🪽', by: ['sariya._.lux'], objs: FLAPS, pin: () => FLAPS[0] },
-  ];
+  ]; const UPG = [...UPG_IG, ...UPG_YT];
   const box = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
   UPG.forEach(u => { u.center = () => { box.makeEmpty(); u.objs.forEach(o => box.expandByObject(o)); return box.getCenter(ctr).clone(); };
     u.pinPos = () => { box.setFromObject(u.pin()); box.getCenter(ctr); box.getSize(sz); return u.back ? new THREE.Vector3(-12, 70, -6) : ctr.clone().add(new THREE.Vector3(0, sz.y / 2 + 1 + (u.dy || 0), 0)); };
  });
-  function inspect(u) { if (sel) { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); }
-    const c = u.center(), o = u.back ? new THREE.Vector3(-.6, 0, -.8) : new THREE.Vector3(c.x, 0, c.z).normalize(); box.makeEmpty(); u.objs.forEach(ob => box.expandByObject(ob)); box.getSize(sz);
+  function inspect(u) { const up = u.yt ? 'yt' : 'ig'; if (up !== P) setPlat(up, false); if (sel) { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); }
+    const c = u.center(), o = u.back ? new THREE.Vector3(-.6, 0, -.8) : new THREE.Vector3(c.x - ROCK.position.x, 0, c.z - ROCK.position.z).normalize(); box.makeEmpty(); u.objs.forEach(ob => box.expandByObject(ob)); box.getSize(sz);
     const d = Math.min(120, Math.max(10, sz.length() * 1.3)); flyTo(c.clone().addScaledVector(o.lengthSq() > .01 ? o : new THREE.Vector3(0, 0, 1), d).add(new THREE.Vector3(0, d * .35, 0)), c, 1.8);
     const k = $('ucard'); k.classList.remove('hidden'); k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
     $('uName').textContent = u.icon + ' ' + u.name; $('uBy').innerHTML = ''; u.by.forEach(n => { const a = document.createElement(n.startsWith('+') ? 'span' : 'a'); if (!n.startsWith('+')) { a.href = u.yt ? 'https://www.youtube.com/@' + n : 'https://www.instagram.com/' + n + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '@' + n; } else a.textContent = n; $('uBy').appendChild(a); }); }
@@ -298,12 +309,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
-    const hits = ray.intersectObjects([ROCK], true); let seatHit = null, upHit = null;
-    for (const h of hits) { if (!seatHit) { if ((h.object === RU.cush || h.object === RU.frames) && h.instanceId != null) seatHit = { n: h.instanceId + 1, d: h.distance };
-        else if (PLATES.includes(h.object) && h.faceIndex != null) seatHit = { n: h.object.userData.seats[Math.floor(h.faceIndex / 4)], d: h.distance }; }
-      if (!upHit) { let o = h.object; while (o && o !== ROCK) { const u = UPG.find(x => x.objs.includes(o)); if (u) { upHit = { u, d: h.distance }; break; } o = o.parent; } }
+    const hits = ray.intersectObjects([PL.ig.ROCK, PL.yt.ROCK], true); let seatHit = null, upHit = null;
+    for (const h of hits) { if (!seatHit) for (const L of [PL.ig, PL.yt]) { if ((h.object === L.RU.cush || h.object === L.RU.frames) && h.instanceId != null) seatHit = { n: h.instanceId + 1, d: h.distance, L };
+        else if (L.PLATES.includes(h.object) && h.faceIndex != null) seatHit = { n: h.object.userData.seats[Math.floor(h.faceIndex / 4)], d: h.distance, L }; }
+      if (!upHit) { let o = h.object; while (o) { const u = UPG.find(x => x.objs.includes(o)); if (u) { upHit = { u, d: h.distance }; break; } o = o.parent; } }
       if (seatHit && upHit) break; }
-    if (seatHit && (!upHit || upHit.u.name === 'HEAT SHIELD' || seatHit.d < upHit.d + 1.5)) return select(seatHit.n); if (upHit) return inspect(upHit.u); });
+    if (seatHit && (!upHit || upHit.u.name === 'HEAT SHIELD' || seatHit.d < upHit.d + 1.5)) { if (seatHit.L.p !== P) setPlat(seatHit.L.p, false); return select(seatHit.n); } if (upHit) return inspect(upHit.u); });
   // ---------- WASD flying (keyboard / desktop only) ----------
   const KEYS = new Set(); const typing = () => document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   addEventListener('keydown', (e) => { if (typing() || MOBILE) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k) && k.length === 1 || k === ' ' || k === 'shift') { KEYS.add(k); if (k === ' ') e.preventDefault(); } });
@@ -316,12 +327,29 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const sp = THREE.MathUtils.clamp(cam.position.distanceTo(controls.target) * 1.2, 6, 120) * (KEYS.has('shift') && mv.y >= 0 ? 2 : 1); mv.normalize().multiplyScalar(sp * dt);
     if (cam.position.y + mv.y < 1.5) mv.y = 1.5 - cam.position.y; cam.position.add(mv); controls.target.add(mv); if (mode === 'tour') mode = 'free'; }
   if (!MOBILE) setTimeout(() => toast('PC: move with W A S D · Q/E for down/up'), 6000);
+  // ---------- platform switch: camera flies to that rocket ----------
+  function placeSun() { sun.target.position.set(ROCK.position.x, 0, ROCK.position.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 400); sun.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true; }
+  placeSun();
+  function setPlat(p, flyCam = true) { if (p === P) return; if (sel) { paintSeats(); sel = null; } MK.visible = false; ['card', 'ucard', 'tag', 'notfound'].forEach(id => $(id).classList.add('hidden'));
+    bind(PL[p]); ROCK.add(MK); applyLinks(); applyStats(); placeSun(); LAB.ig.visible = P !== 'ig'; LAB.yt.visible = P !== 'yt'; q.value = ''; sugg.innerHTML = '';
+    buildPlates(PL[p]);
+    history.replaceState(null, '', YT ? location.pathname + '?p=yt' : location.pathname);
+    if (flyCam) { T0 = performance.now(); const pz = tourPose(0); flyTo(pz.p, pz.g, 1.7); fly.after = 'tour'; } }
+  window.__setPlat = setPlat;
+  // ---------- LOD: low-poly seats from far away, hide small interior rooms when far ----------
+  const SLOD = [PL.ig, PL.yt].map(L => { const mk = (m) => { const hi = m.geometry; hi.computeBoundingBox(); const b = hi.boundingBox, sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()); return { m, hi, lo: new THREE.BoxGeometry(sz.x, sz.y, sz.z).translate(c.x, c.y, c.z) }; };
+    return { L, parts: [mk(L.RU.frames), mk(L.RU.cush)], near: true }; });
+  const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
+  const lv = new THREE.Vector3();
+  function lod(t) { if ((lod.n = (lod.n || 0) + 1) % 4) return;
+    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, 60, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 95; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
+    for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    if (!YT) { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
@@ -329,14 +357,14 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       cam.position.copy(mid); controls.target.copy(fly.g0.clone().lerp(fly.g1, e));
       if (k >= 1) { mode = fly.after || 'free'; fly = null; controls.enabled = true; } }
     wasd(); controls.update(); R.render(S, cam);
-    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x, pp.y + 16.4 + 2.3, pp.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
+    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x + ROCK.position.x, pp.y + 16.4 + 2.3, pp.z + ROCK.position.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
     requestAnimationFrame(loop); }
-  window.__dbg = { S, R }; setLoad(.95); await sleep(16); try { if (R.compileAsync) await Promise.race([R.compileAsync(S, cam), sleep(6000)]); else R.compile(S, cam); } catch (e) {} setLoad(1); loop();
+  window.__dbg = { S, R }; setLoad(.95); await sleep(16); try { if (R.compileAsync) await Promise.race([R.compileAsync(S, cam), sleep(4000)]); else R.compile(S, cam); } catch (e) {} setLoad(1); R.shadowMap.needsUpdate = true; loop(); setTimeout(async () => { await buildPlates(PL[P]); setTimeout(() => { const o = P === 'ig' ? 'yt' : 'ig'; buildPlates(PL[o]); }, 1500); }, 300);
   setTimeout(() => { try { sessionStorage.removeItem('rk_loading'); } catch (e) {} }, 4000);
   setTimeout(() => { ldV = 1; $('ldfill').style.width = '100%'; $('ldpct').textContent = '100%'; $('ldrk').style.left = '100%'; $('ldstep').textContent = STEPS[STEPS.length - 1]; $('loader').classList.add('launch'); setTimeout(() => { $('loader').classList.add('done'); ldDone = true; }, 650); }, 380); setTimeout(() => toast('Tip: tap any upgrade to see who suggested it'), 2500);
-  const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
+  const sp = new URLSearchParams(location.search), pu = sp.get('u'), ps = parseInt(sp.get('seat'), 10); if (pu && BYUSER.has(norm(pu))) setTimeout(() => choose(norm(pu)), 1200); else if (pu && PL[OTHER].BYUSER.has(norm(pu))) setTimeout(() => { setPlat(OTHER, false); choose(norm(pu)); }, 1200); else if (ps >= 1 && ps <= 5000) setTimeout(() => select(ps), 1200);
   { const cq = (sp.get('cam') || '').split(',').map(Number); if (cq.length === 6 && cq.every(Number.isFinite)) { mode = 'free'; cam.position.set(cq[0], cq[1], cq[2]); controls.target.set(cq[3], cq[4], cq[5]); } }
   window.__ready = true;
 })().catch(e => { console.error(e); document.querySelector('.ld-title').textContent = 'Could not load the rocket 😢 — please refresh'; });

@@ -120,7 +120,7 @@ export function addGround(S, pads = [[0, 0], [100, -10]], o = {}) {
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, vertexColors: true, roughness: .96, metalness: 0 })); ground.receiveShadow = true; S.add(ground);
   // instanced trees
   const NT = o.trees ?? 420, trunkG = new THREE.CylinderGeometry(.35, .55, 4, 7); trunkG.translate(0, 2, 0);
-  const crownG = MD.merge([[0, 6, 0, 2.6], [1.4, 5, .6, 1.9], [-1.3, 5.2, -.4, 2], [.2, 7.4, -.3, 1.8], [-.4, 4.6, 1.3, 1.7]].map(([x, y, z, r]) => { const q = new THREE.IcosahedronGeometry(r, 1); q.translate(x, y, z); return q; }));
+  const crownG = MD.merge([[0, 6, 0, 2.6], [1.4, 5, .6, 1.9], [-1.3, 5.2, -.4, 2], [.2, 7.4, -.3, 1.8], [-.4, 4.6, 1.3, 1.7]].map(([x, y, z, r]) => { const q = new THREE.IcosahedronGeometry(r, 0); q.translate(x, y, z); return q; }));
   const TR = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x5b3f28, roughness: .9 }), NT), CR = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, flatShading: true }), NT);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(); let n = 0, guard = 0;
   while (n < NT && guard++ < 20000) { const ang = R() * 6.283, rr = 230 + Math.pow(R(), .7) * 1500; const x = cx + Math.cos(ang) * rr, z = cz + Math.sin(ang) * rr;
