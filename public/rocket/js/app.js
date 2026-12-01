@@ -8,7 +8,7 @@ import * as K4 from './models34.js';
 import * as L5 from './models35.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
-const YTURL = ''; // YouTube channel link (set when known)
+const YTURL = 'https://www.youtube.com/@Gemerasy';
 const PLATQ = new URLSearchParams(location.search).get('p'); const P = PLATQ === 'yt' ? 'yt' : 'ig', YT = P === 'yt', OTHER = YT ? 'ig' : 'yt';
 const DATA = { ig: './data/seats.json', yt: './data/seats_yt.json' }; const PQ = YT ? '?p=yt&' : '?';
 document.documentElement.dataset.plat = P;
