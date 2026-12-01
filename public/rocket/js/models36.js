@@ -73,8 +73,8 @@ export function addNavigator(deck, name) { initK(); const G = new THREE.Group();
   const ch = K4.crewChair(K4.rolePlate('NAVIGATOR', name, '#ffb23a'), K.amber); ch.position.set(0, 0, 1.2); G.add(ch);
   return { root: G, chair: ch, tick: (t) => { mt.userData.draw(t); holo.rotation.y = t * .5; } }; }
 // ---------------- YouTube rocket: stabilizer fins + bolt-on boosters ----------------
-export function addFins(rocket, accent = 0xff0033) { initK(); const out = []; const ac = std({ color: accent, roughness: .45 });
-  for (const a of [0.52, -0.52, 2.62, -2.62]) { const g = new THREE.Group(); g.rotation.y = a; rocket.add(g); const f = new THREE.Group(); f.position.set(0, 0, RR + .1); g.add(f);
+export function addFins(rocket, accent = 0xff0033, angs = [0.52, -0.52, 2.62, -2.62]) { initK(); const out = []; const ac = std({ color: accent, roughness: .45 });
+  for (const a of angs) { const g = new THREE.Group(); g.rotation.y = a; rocket.add(g); const f = new THREE.Group(); f.position.set(0, 0, RR + .1); g.add(f);
     const s = new THREE.Shape(); s.moveTo(0, 1.0); s.lineTo(0, 15); s.lineTo(6.2, 6.4); s.lineTo(6.2, 1.6); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: .4, bevelEnabled: true, bevelThickness: .12, bevelSize: .12, bevelSegments: 3 }); geo.translate(0, 0, -.2); geo.rotateY(-Math.PI / 2);
     f.add(M_(geo, K.white)); const tip = new THREE.Shape(); tip.moveTo(5.0, 1.75); tip.lineTo(6.2, 1.6); tip.lineTo(6.2, 6.4); tip.lineTo(5.0, 8.1); tip.closePath(); const tg = new THREE.ExtrudeGeometry(tip, { depth: .66, bevelEnabled: false }); tg.translate(0, 0, -.33); tg.rotateY(-Math.PI / 2); f.add(M_(tg, ac));
     f.add(M_(merge([boxAt(0, 8, .15, .9, 14.4, .5)]), K.gun)); const bolts = []; for (let y = 2; y < 15; y += 1.6) for (const s2 of [-1, 1]) bolts.push(cylAt(0, 0, 0, .07, .07, .06, 8).rotateZ(Math.PI / 2).translate(s2 * .47, y, .2)); f.add(M_(merge(bolts), K.chrome));
