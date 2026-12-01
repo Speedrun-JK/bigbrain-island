@@ -5,8 +5,13 @@ import * as Z from './models31.js';
 import * as X from './models32.js';
 import * as Q from './models33.js';
 import * as K4 from './models34.js';
+import * as L5 from './models35.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
+const YTURL = ''; // YouTube channel link (set when known)
+const PLATQ = new URLSearchParams(location.search).get('p'); const P = PLATQ === 'yt' ? 'yt' : 'ig', YT = P === 'yt', OTHER = YT ? 'ig' : 'yt';
+const DATA = { ig: './data/seats.json', yt: './data/seats_yt.json' }; const PQ = YT ? '?p=yt&' : '?';
+document.documentElement.dataset.plat = P;
 const $ = (id) => document.getElementById(id);
 const STEPS = ['Welding the hull…', 'Installing 5,000 seats…', 'Bolting on the boosters…', 'Firing up the pizza oven…', 'Seating the passengers…', 'Fueling up…', 'Ready for launch!'];
 let ldT = 0, ldV = 0, ldDone = false;
@@ -16,6 +21,9 @@ const setLoad = (k) => { ldT = Math.max(ldT, k); };
   requestAnimationFrame(ldTick); })();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 $('igLink').href = $('igLink2').href = IG;
+if (YT) { if (YTURL) { $('igLink').href = $('igLink2').href = YTURL; } else $('igLink').style.display = 'none'; $('igLink2').textContent = 'the YouTube video'; $('igLink2').removeAttribute('href');
+  document.querySelector('#notfound .nf-s').innerHTML = 'Subscribe and <b>comment under the latest YouTube episode</b> to get your name on a seat!'; document.querySelector('.ig span').textContent = 'SUBSCRIBE = YOUR SEAT'; }
+document.querySelectorAll('#plat a').forEach(a => { a.classList.toggle('on', a.dataset.p === P); a.onclick = (e) => { e.preventDefault(); if (a.dataset.p !== P) location.href = new URL(a.dataset.p === 'yt' ? '?p=yt' : './', location.href).href; }; });
 
 // ---------- renderer ----------
 const canvas = $('c');
@@ -33,8 +41,8 @@ addEventListener('resize', resize); resize();
 const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 1.5; controls.maxDistance = 260; controls.enablePan = false;
 
 (async () => {
-  const [, data] = await Promise.all([Promise.race([document.fonts.load('64px Anton'), sleep(1200)]), fetch('./data/seats.json', { cache: 'no-store' }).then(r => r.json())]); setLoad(.25);
-  { const f = data.seats.filter(x => x[1]).length; const e = $('ldstats'); if (e) e.innerHTML = '<b>' + f.toLocaleString() + '</b> / 5,000 seats · <b>' + data.fuel.toLocaleString() + ' L</b> fuel'; }
+  const [, data] = await Promise.all([Promise.race([document.fonts.load('64px Anton'), sleep(1200)]), fetch(DATA[P], { cache: 'no-store' }).then(r => r.json())]); setLoad(.25);
+  { const f = data.seats.filter(x => x[1]).length; const e = $('ldstats'); if (e) e.innerHTML = (YT ? 'YouTube rocket · ' : 'Instagram rocket · ') + '<b>' + data.seats.filter(x => x[1] || x[3]).length.toLocaleString() + '</b> / 5,000 seats · <b>' + data.fuel.toLocaleString() + ' L</b> fuel'; }
   await sleep(30);
   Z.initMat(); X.initMat2(); setLoad(.4); await sleep(30);
 
@@ -87,17 +95,19 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const TOWER = MD.makeTower({ H: 104 }); TOWER.position.set(-30, 0, -8); TOWER.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); S.add(TOWER);
   { const arm = new THREE.Mesh(MD.merge([MD.boxAt(-11, 96, -8, 22, 2.6, 3), MD.boxAt(-11, 97.6, -8, 22, .3, 3.2)]), MD.M.tower); arm.castShadow = true; S.add(arm); }
   setLoad(.65); await sleep(30);
-  // upgrades (all built)
-  const BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
-  const HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
-  const FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); RU.plume.userData.set(0, 0); BOOST.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); MD.M.bellIn.emissiveIntensity = 0; GAR.door.scale.y = .1;
-  const ARC = Q.addArcadeBalcony(ROCK), CIN = Q.addCinemaBalcony(ROCK);
-  const DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
-  const SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
-  const TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
-  const GEAR = K4.addLandingGear(ROCK); const LOUNGE = K4.upgradeArcade(ARC); const MC = K4.addMissionControl(ROCK, '__jose__277__', 'nanakojonhyiraagyeman'); const POD = K4.addGunnerPod(TUR, 'mxjhail.1');
+  // upgrades (Instagram rocket: all built; YouTube rocket starts clean)
+  let BOOST, FLAPS, SHIELD, HUB, FOOD, GAR, ARC, CIN, DON, SOLAR, TUR, GEAR, LOUNGE, MC, POD, DEF = () => {};
+  if (!YT) {
+  BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
+  HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
+  FOOD = X.addFoodBalcony(ROCK), GAR = X.addGarage(ROCK); RU.plume.userData.set(0, 0); BOOST.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); MD.M.bellIn.emissiveIntensity = 0; GAR.door.scale.y = .1;
+  ARC = Q.addArcadeBalcony(ROCK), CIN = Q.addCinemaBalcony(ROCK);
+  DON = Q.makeDonutStand(); DON.position.set(0, .45, 3.0); DON.scale.setScalar(.95); FOOD.deck.add(DON);
+  SOLAR = Q.addSolarWings(ROCK); SOLAR.set(1); SOLAR.wings.forEach(w => w.root.visible = true);
+  TUR = Q.makeTurret(); { const a = 2.45; TUR.position.set(9.0 * Math.sin(a), Z.Y_TOP + .9, 9.0 * Math.cos(a)); TUR.rotation.y = a; ROCK.add(TUR); TUR.add(new THREE.Mesh(MD.merge([MD.cylAt(0, -.5, 0, 1.2, 1.4, 1.0, 24)]), new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: .8, roughness: .35 }))); }
+  GEAR = K4.addLandingGear(ROCK); LOUNGE = K4.upgradeArcade(ARC); MC = K4.addMissionControl(ROCK, '__jose__277__', 'nanakojonhyiraagyeman'); POD = K4.addGunnerPod(TUR, 'mxjhail.1');
   // ---------- asteroid defense: turret tracks, shoots and blows up incoming low-poly asteroids ----------
-  const DEF = (() => { const U = TUR.userData, tw = new THREE.Vector3(), out = new THREE.Vector3(Math.sin(2.45), 0, Math.cos(2.45));
+  DEF = (() => { const U = TUR.userData, tw = new THREE.Vector3(), out = new THREE.Vector3(Math.sin(2.45), 0, Math.cos(2.45));
     const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6e62, roughness: .95, flatShading: true });
     const AST = [0, 1].map(i => { const m = Q.makeAsteroid(11 + i * 7, 2.2, 1); m.material = rockM; m.castShadow = false; m.visible = false; S.add(m); return { m, v: new THREE.Vector3(), spin: new THREE.Vector3(), alive: false, next: 1.5 + i * 3.2, hitAt: 0 }; });
     const laserM = new THREE.MeshBasicMaterial({ color: 0x28d0ff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -123,6 +133,14 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       if (tgt && tgt.hitAt && t > tgt.hitAt) { tgt.hitAt = 0; tgt.alive = false; tgt.m.visible = false; tgt.next = t + 1.2 + Math.random() * 2.5; flT = t; flP.copy(tgt.m.position); DEB.forEach(d => { d.position.copy(flP); d.visible = true; }); tgt = null; }
       const ex = t - flT; FL.position.copy(flP); FL.material.opacity = ex < .7 ? 1 - ex / .7 : 0; FL.scale.setScalar(4 + 16 * Math.min(1, ex / .5)); FL.visible = ex < .7;
       DEB.forEach(d => { if (!d.visible) return; if (ex > 2.2) { d.visible = false; return; } d.position.copy(flP).addScaledVector(d.userData.v, ex); d.position.y -= 3 * ex * ex; d.rotation.set(d.userData.w.x * ex, d.userData.w.y * ex, d.userData.w.z * ex); }); }; })();
+  }
+  L5.addLivery(ROCK, P); { const bb = L5.padBillboard(P); bb.position.set(-8, .55, 47); S.add(bb); }
+  if (YT) { RU.plume.userData.set(0, 0); MD.M.bellIn.emissiveIntensity = 0; }
+  // the other platform's rocket on the twin pad (desktop only — phones keep memory for the main rocket)
+  if (!MOBILE) { const TX = 235, TZ = -175; const N2 = Z.makeRocket(); N2.position.set(TX, 16.4, TZ); N2.userData.heroes.forEach(h => h.visible = false); N2.userData.plume.userData.set(0, 0); L5.addLivery(N2, OTHER); S.add(N2);
+    const M2 = Z.makeMount(); M2.position.set(TX, 0, TZ); S.add(M2); const p2 = new THREE.Mesh(new THREE.BoxGeometry(80, .8, 80), new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: .9 })); p2.position.set(TX, .15, TZ); p2.receiveShadow = true; S.add(p2);
+    const bb2 = L5.padBillboard(OTHER); bb2.position.set(TX, .55, TZ + 42); S.add(bb2);
+    fetch(DATA[OTHER], { cache: 'no-store' }).then(r => r.json()).then(d => { const f = d.seats.filter(x => x[1] || x[3]).length; const lab = L5.labelSprite(OTHER, f.toLocaleString() + ' / 5,000 SEATS · ' + d.fuel.toLocaleString() + ' L', 1.4); lab.position.set(TX, 128, TZ); S.add(lab); }).catch(() => {}); }
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -135,11 +153,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   await sleep(16);
 
   // ---------- seats ----------
-  const NAME = {}, GOLD = new Set(), BYUSER = new Map(); let filled = 0;
-  for (const [n, u, g] of data.seats) { if (g) GOLD.add(n); if (u) { NAME[n] = u; BYUSER.set(u.toLowerCase(), n); filled++; } }
-  const EMPTY = new THREE.Color(0x56637d), FULL = new THREE.Color(0xff8a2a), GC = new THREE.Color(0xfff27a), m4 = new THREE.Matrix4(), s1 = new THREE.Vector3(), cc = new THREE.Color();
+  const NAME = {}, GOLD = new Set(), BYUSER = new Map(), ANON = new Set(); let filled = 0;
+  for (const [n, u, g, a] of data.seats) { if (g) GOLD.add(n); if (u) { NAME[n] = u; BYUSER.set(u.toLowerCase(), n); filled++; } else if (a) { ANON.add(n); filled++; } }
+  const EMPTY = new THREE.Color(0x56637d), FULL = new THREE.Color(0xff8a2a), FULLY = new THREE.Color(0xff2a3a), GC = new THREE.Color(0xfff27a), m4 = new THREE.Matrix4(), s1 = new THREE.Vector3(), cc = new THREE.Color();
   function paintSeats() { for (let i = 0; i < Z.NSEAT; i++) { const n = i + 1; const hid = RU.heroIdx && RU.heroIdx.has(i); const [pp, qq] = RU.base[i]; s1.setScalar(hid ? 1e-4 : 1); m4.compose(pp, qq, s1);
-      RU.frames.setMatrixAt(i, m4); RU.cush.setMatrixAt(i, m4); RU.cush.setColorAt(i, GOLD.has(n) ? GC : (NAME[n] ? FULL : EMPTY)); }
+      RU.frames.setMatrixAt(i, m4); RU.cush.setMatrixAt(i, m4); RU.cush.setColorAt(i, GOLD.has(n) ? GC : (NAME[n] || ANON.has(n) ? (YT ? FULLY : FULL) : EMPTY)); }
     RU.frames.instanceMatrix.needsUpdate = RU.cush.instanceMatrix.needsUpdate = true; RU.cush.instanceColor.needsUpdate = true; }
   paintSeats();
   const PLATES = [];
@@ -197,19 +215,19 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const v = seatView(n); flyTo(v.P, v.G, 2.2);
     // card
     $('notfound').classList.add('hidden'); const c = $('card'); c.classList.remove('hidden'); c.classList.toggle('isgold', g); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
-    const who = NAME[n] ? '@' + NAME[n] : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
+    const who = NAME[n] ? '@' + NAME[n] : ANON.has(n) ? 'A YOUTUBE SUBSCRIBER' : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
     $('cDeck').textContent = 10 - ring0.deck; const radii = [...new Set(RU.layout.filter(L => L.deck === ring0.deck).map(L => L.r))].sort((a, b) => b - a); $('cRing').textContent = radii.indexOf(ring0.r) + 1;
     $('tag').className = g ? 'g' : ''; $('tag').textContent = NAME[n] ? '@' + NAME[n] : 'SEAT #' + n;
-    history.replaceState(null, '', new URL(NAME[n] ? '?u=' + encodeURIComponent(NAME[n]) : '?seat=' + n, location.href).href); if (g && NAME[n]) confetti();
-    if (!NAME[n]) toast(g ? 'A secret seat… follow to claim one 👀' : 'This seat is free — follow to claim it!');
+    history.replaceState(null, '', new URL(PQ + (NAME[n] ? 'u=' + encodeURIComponent(NAME[n]) : 'seat=' + n), location.href).href); if (g && NAME[n]) confetti();
+    if (ANON.has(n)) toast('Is this you? Comment under the YouTube episode to put your name on it!'); else if (!NAME[n]) toast(g ? 'A secret seat… ' + (YT ? 'comment' : 'follow') + ' to claim one 👀' : 'This seat is free — ' + (YT ? 'subscribe + comment' : 'follow') + ' to claim it!');
   }
   function confetti() { for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = ['#ffd23a', '#ff8a2a', '#fff0b0', '#e2a21a'][i % 4];
     d.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; d.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
   function backToRocket() { paintSeats(); sel = null; MK.visible = false; $('card').classList.add('hidden'); $('tag').classList.add('hidden');
-    const t = (performance.now() - T0) / 1000; const p = tourPose(t); flyTo(p.p, p.g, 1.8); fly.after = 'tour'; history.replaceState(null, '', location.pathname); }
+    const t = (performance.now() - T0) / 1000; const p = tourPose(t); flyTo(p.p, p.g, 1.8); fly.after = 'tour'; history.replaceState(null, '', YT ? location.pathname + '?p=yt' : location.pathname); }
   $('cardX').onclick = () => $('card').classList.add('hidden'); $('tour').onclick = backToRocket; $('home').onclick = () => { $('ucard').classList.add('hidden'); backToRocket(); };
   async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) {} try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; } }
-  $('share').onclick = async () => { if (!sel) return; const url = new URL('?u=' + encodeURIComponent(NAME[sel]), location.href).href; const txt = `I'm on the rocket to the Moon 🚀 Seat #${sel} — find yours:`;
+  $('share').onclick = async () => { if (!sel) return; const url = new URL(PQ + (NAME[sel] ? 'u=' + encodeURIComponent(NAME[sel]) : 'seat=' + sel), location.href).href; const txt = `I'm on the ${YT ? 'YouTube' : 'Instagram'} rocket to the Moon 🚀 Seat #${sel} — find yours:`;
     if (MOBILE && navigator.share) { try { await navigator.share({ title: 'My seat 🚀', text: txt, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     toast((await copyText(txt + ' ' + url)) ? '✅ Link copied! Paste it in your story or DMs' : url); };
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.add('hidden'), 1800); }
@@ -227,7 +245,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       d.onpointerdown = (e) => { e.preventDefault(); choose(u); }; sugg.appendChild(d); }); }
   function choose(u) { sugg.innerHTML = ''; q.blur(); const n = BYUSER.get(u); q.value = '@' + NAME[n]; select(n); }
   function submit() { const s = norm(q.value); if (!s) return; { const sn = seatNum(q.value); if (sn) { sugg.innerHTML = ''; q.blur(); return select(sn); } } if (BYUSER.has(s)) return choose(s); if (cur.length) return choose(cur[on]);
-    sugg.innerHTML = ''; $('card').classList.add('hidden'); $('notfound').classList.remove('hidden'); setTimeout(() => $('notfound').classList.add('hidden'), 5000); }
+    sugg.innerHTML = ''; $('card').classList.add('hidden');
+    otherHas(s).then(hit => { if (hit) { toast('Found you on the ' + (YT ? 'Instagram' : 'YouTube') + ' rocket — switching… 🚀'); setTimeout(() => location.href = new URL((OTHER === 'yt' ? '?p=yt&' : '?') + 'u=' + encodeURIComponent(hit), location.href).href, 900); }
+      else { $('notfound').classList.remove('hidden'); setTimeout(() => $('notfound').classList.add('hidden'), 5000); } }); }
+  let OTH = null; async function otherHas(s) { try { if (!OTH) OTH = await (await fetch(DATA[OTHER], { cache: 'no-store' })).json(); const r = OTH.seats.find(x => x[1] && x[1].toLowerCase() === s); return r ? r[1] : null; } catch (e) { return null; } }
   q.addEventListener('input', render); $('go').onclick = submit;
   const qn = $('qn'); const seatGo = () => { const n = parseInt(qn.value, 10); if (!(n >= 1 && n <= 5000)) { toast('Seats go from 1 to 5,000'); return; } qn.blur(); select(n); };
   $('gon').onclick = seatGo; qn.addEventListener('keydown', (e) => { if (e.key === 'Enter') seatGo(); });
@@ -235,7 +256,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   q.addEventListener('blur', () => setTimeout(() => sugg.innerHTML = '', 150));
 
   // ---------- upgrades: pins + click to see who asked for it ----------
-  const UPG = [
+  const UPG = YT ? [] : [
     { name: '4 HYPER BOOSTERS', icon: '🚀', by: ['itsyo.urace', 'leolang13', 'zyjahn', 'vikas_raj_4067', 'its_me_udeep', 'cskhero7'], objs: BOOST, pin: () => BOOST[0] },
     { name: 'PIZZA OVEN', icon: '🍕', by: ['mark_sebastian___'], objs: [FOOD.pizza], pin: () => FOOD.pizza, dy: 3.2 },
     { name: 'HOTDOG STAND', icon: '🌭', by: ['benjamin1235373'], objs: [FOOD.hotdog], pin: () => FOOD.hotdog },
@@ -293,7 +314,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); } HUB.userData.tick && HUB.userData.tick(t); RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    if (!YT) { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);

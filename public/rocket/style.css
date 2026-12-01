@@ -170,3 +170,11 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
   #toast { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 92px); max-width: calc(100% - 40px); text-align: center; font-size: 13px; }
   #sugg { margin-bottom: 6px; } .sg { padding: 9px 12px; }
 }
+
+/* ---------- Instagram / YouTube rocket switch ---------- */
+#plat { pointer-events: auto; display: flex; gap: 0; margin-top: 6px; background: rgba(10, 12, 20, .72); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px; backdrop-filter: blur(8px); }
+#plat a { font: 400 13px/1 Anton, Impact, sans-serif; letter-spacing: .6px; color: #c9d2e3; text-decoration: none; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#plat a[data-p="ig"].on { color: #fff; background: linear-gradient(90deg, #fa7e1e, #d62976 55%, #962fbf); }
+#plat a[data-p="yt"].on { color: #fff; background: #ff0033; }
+[data-plat="yt"] #barSeats { background: #ff2a3a !important; }
+@media (max-width: 700px), (pointer: coarse) and (max-width: 1000px) { #plat { margin-top: 4px; } #plat a { font-size: 12px; padding: 6px 11px; } }
