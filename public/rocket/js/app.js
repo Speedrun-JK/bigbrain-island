@@ -60,11 +60,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       gl_FragColor = vec4(c, 1.); }` });
   S.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 48, 24), skyMat()));
   { const tmp = new THREE.Scene(); tmp.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), skyMat())); const gl = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); gl.rotation.x = -Math.PI / 2; gl.position.y = -5; tmp.add(gl); S.environment = pm.fromScene(tmp, .04).texture; }
-  S.fog = new THREE.Fog(0xe0b090, 900, 9000);
+  S.fog = new THREE.Fog(0xd9c7a8, 700, 7000);
   const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
   { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; S.add(sun, sun.target);
-  S.add(new THREE.HemisphereLight(0x9fb4e0, 0x8a6b4a, 1.05));
-  { const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), MD.M.sand); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; S.add(g);
+  S.add(new THREE.HemisphereLight(0x9fb4e0, 0x6e6a48, 1.05));
+  { K6.addGround(S, [[-8, -4], [235, -175]], MOBILE ? { tex: 512, blades: 7000, seg: 120, trees: 220 } : {});
     // square launch platform (everything around the rocket sits on it)
     const PX = -8, PZ = -4, PH = 50; const ct = MD.M.concrete.map.clone(); ct.needsUpdate = true; ct.repeat.set(10, 10);
     const pad = new THREE.Mesh(new THREE.BoxGeometry(PH * 2, .8, PH * 2), new THREE.MeshStandardMaterial({ map: ct, color: 0x9a948a, roughness: .9 })); pad.position.set(PX, .15, PZ); pad.receiveShadow = true; S.add(pad);

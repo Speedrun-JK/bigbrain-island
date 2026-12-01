@@ -94,3 +94,41 @@ export function addTwinPad(S, X0, Z0, concreteMap, towerMat) { initK(); const G 
   const pole = [], pnl = []; for (const [sx, sz] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { const x = sx * (PH - 5), z = sz * (PH - 5); pole.push(cylAt(x, 11, z, .32, .5, 22, 12)); const a = Math.atan2(-x, -z); pnl.push(boxAt(x + Math.sin(a) * .5, 22.8, z + Math.cos(a) * .5, 4.2, 2.2, .7, a)); }
   const pm = new THREE.Mesh(merge(pole), towerMat); pm.castShadow = true; G.add(pm); G.add(new THREE.Mesh(merge(pnl), std({ color: 0xfff6e0, emissive: 0xfff0d0, emissiveIntensity: .8 })));
   return G; }
+
+// ---------- Earth ground: grass terrain, dirt around pads, distant hills, instanced trees ----------
+export function addGround(S, pads = [[0, 0], [100, -10]], o = {}) {
+  const N = o.tex || 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  let s0 = 91; const R = () => { s0 = (s0 * 1664525 + 1013904223) >>> 0; return s0 / 4294967296; };
+  g.fillStyle = '#d8dcc8'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 600; i++) { const x = R() * N, y = R() * N, r = 20 + R() * 70, v = 200 + R() * 55 | 0; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${v},${v + 4},${v - 20},.35)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  g.lineCap = 'round';
+  for (let i = 0; i < (o.blades || 26000); i++) { const x = R() * N, y = R() * N, l = 4 + R() * 9, a = -1.57 + (R() - .5) * .9, v = 150 + R() * 105 | 0, yel = R() < .2;
+    g.strokeStyle = yel ? `rgb(${v + 20},${v + 10},${v - 50})` : `rgb(${v - 25},${v},${v - 45})`; g.lineWidth = .8 + R() * 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 1500; i++) { const v = 90 + R() * 60 | 0; g.fillStyle = `rgba(${v + 30},${v + 10},${v - 10},.7)`; g.beginPath(); g.arc(R() * N, R() * N, .6 + R() * 1.6, 0, 6.3); g.fill(); }
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(9000 / 9, 9000 / 9); tx.anisotropy = 8; tx.colorSpace = THREE.SRGBColorSpace;
+  const SEG = o.seg || 240, geo = new THREE.PlaneGeometry(9000, 9000, SEG, SEG); geo.rotateX(-Math.PI / 2);
+  const P = geo.attributes.position, col = new Float32Array(P.count * 3); const cx = 50, cz = -5;
+  const nz = (x, z) => Math.sin(x * .0021 + 1.3) * Math.cos(z * .0017 - .4) + .5 * Math.sin(x * .0053 - z * .0041 + 2) + .25 * Math.sin(x * .013 + z * .011);
+  const C = (h) => new THREE.Color(h); const G1 = C(0x4f7a2e), G2 = C(0x7d8a3c), G3 = C(0x3d6a2a), DIRT = C(0x8a7458), tmp = new THREE.Color();
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x - cx, z - cz);
+    const k = Math.min(1, Math.max(0, (r - 520) / 1600)); const h = k * k * (3 - 2 * k) * (60 + 110 * (nz(x, z) * .5 + .5)) + (r > 300 ? 2.5 * nz(x * 3, z * 3) * Math.min(1, (r - 300) / 200) : 0); P.setY(i, h);
+    const n = nz(x * 2.3, z * 2.3) * .5 + .5, m = nz(x * 6 + 300, z * 6) * .5 + .5;
+    tmp.copy(G1).lerp(G2, n * .8).lerp(G3, m * .45);
+    let dmin = 1e9; for (const [px, pz] of pads) dmin = Math.min(dmin, Math.hypot(x - px, z - pz)); const d = Math.max(0, Math.min(1, (dmin - 55) / 70)); tmp.lerp(DIRT, (1 - d) * .85);
+    tmp.lerp(C(0x8f9a7a), k * .35); col.set([tmp.r, tmp.g, tmp.b], i * 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, vertexColors: true, roughness: .96, metalness: 0 })); ground.receiveShadow = true; S.add(ground);
+  // instanced trees
+  const NT = o.trees ?? 420, trunkG = new THREE.CylinderGeometry(.35, .55, 4, 7); trunkG.translate(0, 2, 0);
+  const crownG = MD.merge([[0, 6, 0, 2.6], [1.4, 5, .6, 1.9], [-1.3, 5.2, -.4, 2], [.2, 7.4, -.3, 1.8], [-.4, 4.6, 1.3, 1.7]].map(([x, y, z, r]) => { const q = new THREE.IcosahedronGeometry(r, 1); q.translate(x, y, z); return q; }));
+  const TR = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x5b3f28, roughness: .9 }), NT), CR = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, flatShading: true }), NT);
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(); let n = 0, guard = 0;
+  while (n < NT && guard++ < 20000) { const ang = R() * 6.283, rr = 230 + Math.pow(R(), .7) * 1500; const x = cx + Math.cos(ang) * rr, z = cz + Math.sin(ang) * rr;
+    if (z > 40 && Math.abs(x - cx) < 420 && rr < 700) continue; // keep the camera side open
+    const cl = nz(x * 4, z * 4); if (cl < -.2 && R() < .7) continue; if (pads.some(([px, pz]) => Math.hypot(x - px, z - pz) < 140)) continue;
+    const kk = Math.min(1, Math.max(0, (Math.hypot(x - cx, z - cz) - 520) / 1600)); const y = kk * kk * (3 - 2 * kk) * (60 + 110 * (nz(x, z) * .5 + .5));
+    const s = 2.2 + R() * 2.4; Q.setFromAxisAngle(V.set(0, 1, 0), R() * 6.28); M4.compose(V.set(x, y - .3, z), Q, SC.set(s, s * (.85 + R() * .4), s)); TR.setMatrixAt(n, M4); CR.setMatrixAt(n, M4);
+    CR.setColorAt(n, new THREE.Color().setHSL(.24 + R() * .08, .45 + R() * .2, .22 + R() * .12)); n++; }
+  TR.count = CR.count = n; TR.castShadow = CR.castShadow = true; S.add(TR); S.add(CR);
+  return { ground, trees: [TR, CR] };
+}
