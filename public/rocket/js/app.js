@@ -215,11 +215,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const v = seatView(n); flyTo(v.P, v.G, 2.2);
     // card
     $('notfound').classList.add('hidden'); const c = $('card'); c.classList.remove('hidden'); c.classList.toggle('isgold', g); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
-    const who = NAME[n] ? '@' + NAME[n] : ANON.has(n) ? 'A YOUTUBE SUBSCRIBER' : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
+    const who = NAME[n] ? '@' + NAME[n] : ANON.has(n) ? (YT ? 'A YOUTUBE SUBSCRIBER' : 'AN INSTAGRAM FOLLOWER') : (g ? '★ RESERVED ★' : 'EMPTY SEAT'); $('cGold').classList.toggle('hidden', !g); $('cUser').textContent = who; $('share').classList.toggle('hidden', !NAME[n]); $('cSeat').textContent = '#' + String(n).padStart(4, '0');
     $('cDeck').textContent = 10 - ring0.deck; const radii = [...new Set(RU.layout.filter(L => L.deck === ring0.deck).map(L => L.r))].sort((a, b) => b - a); $('cRing').textContent = radii.indexOf(ring0.r) + 1;
     $('tag').className = g ? 'g' : ''; $('tag').textContent = NAME[n] ? '@' + NAME[n] : 'SEAT #' + n;
     history.replaceState(null, '', new URL(PQ + (NAME[n] ? 'u=' + encodeURIComponent(NAME[n]) : 'seat=' + n), location.href).href); if (g && NAME[n]) confetti();
-    if (ANON.has(n)) toast('Is this you? Comment under the YouTube episode to put your name on it!'); else if (!NAME[n]) toast(g ? 'A secret seat… ' + (YT ? 'comment' : 'follow') + ' to claim one 👀' : 'This seat is free — ' + (YT ? 'subscribe + comment' : 'follow') + ' to claim it!');
+    if (ANON.has(n)) toast('Is this you? Comment under the latest ' + (YT ? 'YouTube' : 'Instagram') + ' episode to put your name on it!'); else if (!NAME[n]) toast(g ? 'A secret seat… ' + (YT ? 'comment' : 'follow') + ' to claim one 👀' : 'This seat is free — ' + (YT ? 'subscribe + comment' : 'follow') + ' to claim it!');
   }
   function confetti() { for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = ['#ffd23a', '#ff8a2a', '#fff0b0', '#e2a21a'][i % 4];
     d.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; d.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
