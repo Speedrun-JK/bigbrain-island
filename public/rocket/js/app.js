@@ -36,7 +36,7 @@ const canvas = $('c');
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
 let CRASHED = false; try { CRASHED = sessionStorage.getItem('rk_loading') === '1'; sessionStorage.setItem('rk_loading', '1'); } catch (e) {}
 const ULTRA = CRASHED; // last load never finished (tab ran out of memory) -> lightest mode
-const MAXT = ULTRA ? 512 : (MOBILE ? 1024 : 8192);
+const MAXT = ULTRA ? 512 : (MOBILE ? 512 : 8192);
 const R = new THREE.WebGLRenderer({ canvas, antialias: !ULTRA, powerPreference: 'high-performance' });
 let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.1 : 1.25)); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
@@ -114,7 +114,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const NOSE = K7.addNoseCone(ROCK_YT, 0xff0033); NOSE.set(1); const PODS = K7.addEscapePods(ROCK_YT, 0xff0033); PODS.set(1, 0);
   const YHUB = X.makeCaptainHub({ plate: X.captainPlate('@Miner-g6s'), copilot: true, coplate: K4.rolePlate('COPILOT', 'tin_loftagel', '#7fd6ff') }); YHUB.position.y = Z.Y_TOP + 2; ROCK_YT.add(YHUB);
   const DECK = K8.addCrewDeck(ROCK_YT, { names: DAT.yt.seats.filter(s => s[1]).map(s => s[1]), radio: 'PM1124Studios', theta: -1.7 }); DECK.root.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
-  const OMNI = K8.addOmniEngine(ROCK_IG); OMNI.cores.forEach(c => c.lt.parent.remove(c.lt)); OMNI.set(1, 1, 0);
+  const OMNI = K8.addOmniEngine(ROCK_IG); OMNI.cores.forEach(c => c.lt.parent.remove(c.lt)); OMNI.set(1, 1, 0); if (MOBILE) { OMNI.aura.parent.remove(OMNI.aura); }
   {
   BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
@@ -164,7 +164,8 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   // ---------- phones: shrink big canvas textures so the tab doesn't run out of memory ----------
   if (MAXT < 8192) { const seen = new Set(); const shrink = (t) => { if (!t || seen.has(t)) return; seen.add(t); const im = t.image; if (!im || !im.width || !(im instanceof HTMLCanvasElement || im instanceof HTMLImageElement)) return;
       const sc = MAXT / Math.max(im.width, im.height); if (sc >= 1) return; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      const upd = t.userData && t.userData.draw; t.image = c; t.needsUpdate = true; if (upd) t.userData.draw = () => {}; };
+      const upd = t.userData && t.userData.draw; t.image = c; t.needsUpdate = true; if (upd) { t.userData.draw = () => {}; t.userData.dead = 1; } };
+    const drop = (t) => { if (!t || t.userData.__drop || (t.userData.draw && !t.userData.dead) || t.isVideoTexture) return; t.userData.__drop = 1; const w = t.image && t.image.width, h = t.image && t.image.height; if (!w) return; (window.__dropped = window.__dropped || []).push(t); t.onUpdate = () => { t.image = { width: w, height: h }; t.onUpdate = null; }; };
     S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'clearcoatNormalMap'].forEach(k => shrink(m[k]))); }); }
   await sleep(16);
 
@@ -182,7 +183,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   paintSeats(PL.ig); paintSeats(PL.yt);
   // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
   try { await document.fonts.load('48px Anton'); } catch (e) {}
-  async function buildPlates(L) { if (L.pb) return; L.pb = 1; const { RU, NAME, GOLD, PLATES, ROCK } = L; const CW = MOBILE ? 128 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
+  async function buildPlates(L) { if (L.pb) return; L.pb = 1; const { RU, NAME, GOLD, PLATES, ROCK } = L; const CW = MOBILE ? 80 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
     const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
     for (let a0 = 0; a0 < list.length; a0 += PER) { const chunk = list.slice(a0, a0 + PER); const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center';
       const pos = [], uv = [], idx = [];
@@ -197,7 +198,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
             v.set(dx, dy, 0).applyQuaternion(ry).add(new THREE.Vector3(px, py, pz)).applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
           idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.minFilter = THREE.LinearMipmapLinearFilter; const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); await sleep(0); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.minFilter = THREE.LinearMipmapLinearFilter; if (MOBILE) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; t.onUpdate = () => { t.image = { width: AW, height: AH }; t.onUpdate = null; }; } const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); await sleep(0); }
   }
   // ---------- performance: drop extra lights, small shadow casters ----------
   for (const L of [PL.ig, PL.yt]) { L.RU.frames.castShadow = L.RU.cush.castShadow = false; L.RU.frames.receiveShadow = L.RU.cush.receiveShadow = false; }
