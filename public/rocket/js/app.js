@@ -8,6 +8,7 @@ import * as K4 from './models34.js';
 import * as L5 from './models35.js';
 import * as K6 from './models36.js';
 import * as K7 from './models37.js';
+import * as K8 from './models38.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
 const YTURL = 'https://www.youtube.com/@Gemerasy';
@@ -111,7 +112,9 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     const arm2 = new THREE.Mesh(MD.merge([MD.boxAt(YTX + 8, 96, -19, 3, 2.6, 22), MD.boxAt(YTX + 8, 97.6, -19, 3.2, .3, 22)]), MD.M.tower); arm2.castShadow = true; S.add(arm2); }
   YB = X.addBoosters(ROCK_YT); YB.forEach(g => g.userData.b.userData.plume.userData.set(0, 0)); YF = K6.addFins(ROCK_YT); YF.set(1);
   const NOSE = K7.addNoseCone(ROCK_YT, 0xff0033); NOSE.set(1); const PODS = K7.addEscapePods(ROCK_YT, 0xff0033); PODS.set(1, 0);
-  const YHUB = X.makeCaptainHub({ plate: X.captainPlate('@Miner-g6s') }); YHUB.position.y = Z.Y_TOP + 2; ROCK_YT.add(YHUB);
+  const YHUB = X.makeCaptainHub({ plate: X.captainPlate('@Miner-g6s'), copilot: true, coplate: K4.rolePlate('COPILOT', 'tin_loftagel', '#7fd6ff') }); YHUB.position.y = Z.Y_TOP + 2; ROCK_YT.add(YHUB);
+  const DECK = K8.addCrewDeck(ROCK_YT, { names: DAT.yt.seats.filter(s => s[1]).map(s => s[1]), radio: 'PM1124Studios', theta: -1.7 }); DECK.root.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
+  const OMNI = K8.addOmniEngine(ROCK_IG); OMNI.cores.forEach(c => c.lt.parent.remove(c.lt)); OMNI.set(1, 1, 0);
   {
   BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
   HUB = X.makeCaptainHub({ copilot: true }); HUB.position.y = Z.Y_TOP + 2; ROCK.add(HUB);
@@ -279,7 +282,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'CAPTAIN', icon: '🧑‍✈️', by: ['Miner-g6s'], objs: [YHUB], pin: () => YHUB, yt: 1 },
     { name: 'BOOSTERS', icon: '🚀', by: ["AndrewCamacho-q2b", "AllS-dz5xe", "xueqiren1492", "Miner-g6s", "NOTNOOBs", "rheaumel3116", "space_astroid-sd", "amandakeevill2174", "hayden610", "patrickmilligan-i6z", "Cutie-Four", "roblox_obby2003", "PratimaSoreng-g4u8f", "chelle.0818", "+ 21 more"], objs: YB, pin: () => YB[0], yt: 1 },
     { name: 'FINS', icon: '🪽', by: ["space_astroid-sd", "JyotirmayeePanda-w6l", "aimeelicerio1821", "JulianWaters-z7z", "ntekecoangae1505", "SAMPADas-q8x"], objs: YF.fins, pin: () => YF.fins[0], yt: 1 },
+    { name: 'CREW DECK', icon: '🛋️', by: ['PM1124Studios'], objs: [DECK.root], pin: () => DECK.computer, yt: 1 },
+    { name: 'RADIO WORKER', icon: '📻', by: ['PM1124Studios'], objs: [DECK.radio], pin: () => DECK.radio, yt: 1 },
+    { name: 'COPILOT', icon: '🧑‍✈️', by: ['tin_loftagel'], objs: [YHUB.userData.copilot], pin: () => YHUB.userData.copilot, yt: 1 },
   ]; const UPG_IG = [
+    { name: 'OMNI ENGINE', icon: '♾️', by: ['dingustheidio1'], objs: OMNI.rings, pin: () => OMNI.rings[2] },
     { name: 'MEGA BOOSTERS', icon: '🔥', by: ["terminal_yt_ig", "aron101221", "saksham_das_123", "julian_ch12321", "daivikk._.n", "vihuchamps", "manucimuca", "keerat_ramgarhia_23", "1tz_ay7an", "santhoshjaladharan", "jakubbolcek", "jhaylogoalamud", "mr.kolar_paya_da", "realkreetboy", "+ 11 more"], objs: BOOST, pin: () => BOOST[1] },
     { name: 'FINS', icon: '🪽', by: ["its.miles_02", "hamad.alhersh", "kanaan.sari", "agrawaishaanl908", "vasudev.k.nair", "jihed.b.h_", "ian.conte"], objs: IGF.fins, pin: () => IGF.fins[0] },
     { name: 'SECURITY GUARD', icon: '🛡️', by: ['mohsinazlaan'], objs: [SEC.root], pin: () => SEC.root },
@@ -359,7 +366,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    { FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    { OMNI.set(1, 1, t); if (((t * 10) | 0) !== loop.g) { loop.g = (t * 10) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);

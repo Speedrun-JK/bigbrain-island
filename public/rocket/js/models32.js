@@ -163,7 +163,7 @@ export function makeCaptainHub(opts = {}) { const G = new THREE.Group();
   pl.position.set(0, .22, -.08); pl.rotation.y = Math.PI; bk.add(pl);
   return ch; };
   const cap = buildChair(opts.plate || captainPlate()); cap.position.set(opts.copilot ? -.62 : 0, .36, -.15); G.add(cap); G.userData.captain = cap;
-  if (opts.copilot) { const co = buildChair(copilotPlate()); co.scale.setScalar(.92); co.position.set(.74, .36, -.05); co.rotation.y = -.1; G.add(co); G.userData.copilot = co; }
+  if (opts.copilot) { const co = buildChair(opts.coplate || copilotPlate()); co.scale.setScalar(.92); co.position.set(.74, .36, -.05); co.rotation.y = -.1; G.add(co); G.userData.copilot = co; }
   // curved console with three curved holo screens
   const desk = new THREE.Shape(); desk.absarc(0, 0, 1.55, Math.PI * .2, Math.PI * .8, false); desk.absarc(0, 0, 1.15, Math.PI * .8, Math.PI * .2, true); desk.closePath();
   const dg = new THREE.ExtrudeGeometry(desk, { depth: .12, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 32 }); dg.rotateX(Math.PI / 2); dg.translate(0, 1.05, -.1); G.add(M_(dg, shell));
