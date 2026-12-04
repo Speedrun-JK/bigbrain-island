@@ -38,7 +38,7 @@ const canvas = $('c');
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
 let CRASHED = false; try { CRASHED = sessionStorage.getItem('rk_loading') === '1'; sessionStorage.setItem('rk_loading', '1'); } catch (e) {}
 const ULTRA = CRASHED; // last load never finished (tab ran out of memory) -> lightest mode
-const MAXT = ULTRA ? 512 : (MOBILE ? 512 : 8192);
+const MAXT = ULTRA ? 512 : (MOBILE ? 512 : 1024);
 const R = new THREE.WebGLRenderer({ canvas, antialias: !ULTRA, powerPreference: 'high-performance' });
 let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.1 : 1.25)); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
@@ -190,27 +190,46 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   paintSeats(PL.ig); paintSeats(PL.yt);
   // ---------- name plates on every filled seat (texture atlases, one merged mesh each) ----------
   try { await document.fonts.load('48px Anton'); } catch (e) {}
-  async function buildPlates(L) { if (L.pb) return; L.pb = 1; const { RU, NAME, GOLD, PLATES, ROCK } = L; const CW = MOBILE ? 80 : 256, CH = CW / 2, AW = 2048, AH = 2048, K = CH / 64, NX = Math.floor(AW / CW), PER = NX * Math.floor(AH / CH); const list = Object.keys(NAME).map(Number).sort((a, b) => a - b);
-    const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const mtx = new THREE.Matrix4(), v = new THREE.Vector3(), rq = new THREE.Quaternion(), ry = new THREE.Quaternion();
-    for (let a0 = 0; a0 < list.length; a0 += PER) { const chunk = list.slice(a0, a0 + PER); const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center';
-      const pos = [], uv = [], idx = [];
-      chunk.forEach((n, k) => { const cx = (k % NX) * CW, cy = Math.floor(k / NX) * CH; const gold = GOLD.has(n);
-        g.fillStyle = gold ? '#e2a21a' : '#141a26'; g.fillRect(cx, cy, CW, CH); g.strokeStyle = gold ? '#7a4a00' : '#ff8a2a'; g.lineWidth = 3 * K; g.strokeRect(cx + 2 * K, cy + 2 * K, CW - 4 * K, CH - 4 * K);
-        g.font = Math.round(13 * K) + 'px Anton, Impact, sans-serif'; g.fillStyle = gold ? '#3a2000' : '#ffa040'; g.fillText((gold ? '★ ' : '') + 'SEAT #' + String(n).padStart(4, '0'), cx + CW / 2, cy + 18 * K);
-        let fs = Math.round(24 * K); const nm = '@' + NAME[n]; g.font = fs + 'px Anton, Impact, sans-serif'; while (g.measureText(nm).width > CW - 14 * K && fs > 8 * K) { fs--; g.font = fs + 'px Anton, Impact, sans-serif'; }
-        g.fillStyle = gold ? '#2a1600' : '#ffffff'; g.fillText(nm, cx + CW / 2, cy + 36 * K + fs * .42);
-        const u0 = cx / AW, u1 = (cx + CW) / AW, v0 = 1 - (cy + CH) / AH, v1 = 1 - cy / AH; const [pp, qq] = RU.base[n - 1];
-        for (const [px, py, pz, w, h, rot] of plateQ) { const base = pos.length / 3; ry.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot);
-          for (const [dx, dy, uu, vv] of [[-w / 2, -h / 2, u0, v0], [w / 2, -h / 2, u1, v0], [w / 2, h / 2, u1, v1], [-w / 2, h / 2, u0, v1]]) {
-            v.set(dx, dy, 0).applyQuaternion(ry).add(new THREE.Vector3(px, py, pz)).applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
-          idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); t.minFilter = THREE.LinearMipmapLinearFilter; if (MOBILE) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; t.onUpdate = () => { t.image = { width: AW, height: AH }; t.onUpdate = null; }; } const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; PLATES.push(mesh); ROCK.add(mesh); await sleep(0); }
-  }
+  // ---------- name plates: only near the camera (or the searched seat), rebuilt on the fly ----------
+  const PL_R = 15, PL_MAX = MOBILE ? 64 : 128;
+  function atlasMesh(L, chunk) { const { RU, NAME, GOLD } = L; const CW = MOBILE ? 128 : 256, CH = CW / 2, AW = MOBILE ? 1024 : 2048, NX = Math.floor(AW / CW), AH = Math.max(CH, Math.ceil(chunk.length / NX) * CH), K = CH / 64;
+    const plateQ = [[0, 1.2, -.152, .4, .2, 0], [0, .92, -.283, .46, .23, Math.PI]]; const v = new THREE.Vector3(), ry = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.textAlign = 'center'; const pos = [], uv = [], idx = [];
+    chunk.forEach((n, k) => { const cx = (k % NX) * CW, cy = Math.floor(k / NX) * CH; const gold = GOLD.has(n);
+      g.fillStyle = gold ? '#e2a21a' : '#141a26'; g.fillRect(cx, cy, CW, CH); g.strokeStyle = gold ? '#7a4a00' : '#ff8a2a'; g.lineWidth = 3 * K; g.strokeRect(cx + 2 * K, cy + 2 * K, CW - 4 * K, CH - 4 * K);
+      g.font = Math.round(13 * K) + 'px Anton, Impact, sans-serif'; g.fillStyle = gold ? '#3a2000' : '#ffa040'; g.fillText((gold ? '★ ' : '') + 'SEAT #' + String(n).padStart(4, '0'), cx + CW / 2, cy + 18 * K);
+      let fs = Math.round(24 * K); const nm = '@' + NAME[n]; g.font = fs + 'px Anton, Impact, sans-serif'; while (g.measureText(nm).width > CW - 14 * K && fs > 8 * K) { fs--; g.font = fs + 'px Anton, Impact, sans-serif'; }
+      g.fillStyle = gold ? '#2a1600' : '#ffffff'; g.fillText(nm, cx + CW / 2, cy + 36 * K + fs * .42);
+      const u0 = cx / AW, u1 = (cx + CW) / AW, v0 = 1 - (cy + CH) / AH, v1 = 1 - cy / AH; const [pp, qq] = RU.base[n - 1];
+      for (const [px, py, pz, w, h, rot] of plateQ) { const base = pos.length / 3; ry.setFromAxisAngle(up, rot);
+        for (const [dx, dy, uu, vv] of [[-w / 2, -h / 2, u0, v0], [w / 2, -h / 2, u1, v0], [w / 2, h / 2, u1, v1], [-w / 2, h / 2, u0, v1]]) { v.set(dx, dy, 0).applyQuaternion(ry); v.x += px; v.y += py; v.z += pz; v.applyQuaternion(qq).add(pp); pos.push(v.x, v.y, v.z); uv.push(uu, vv); }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, R.capabilities.getMaxAnisotropy()); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); mesh.userData.seats = chunk; return mesh; }
+  const plv = new THREE.Vector3();
+  function updatePlates(L, force) { const now = performance.now(); if (!force && now - (L.plT || 0) < 350) return; L.plT = now;
+    if (!L.named) L.named = Object.keys(L.NAME).map(Number);
+    L.ROCK.updateMatrixWorld(); plv.copy(cam.position); L.ROCK.worldToLocal(plv);
+    let list = [];
+    if (Math.hypot(plv.x, plv.z) < 34) { const r2 = PL_R * PL_R; const c = []; for (const n of L.named) { const p = L.RU.base[n - 1][0]; const dx = p.x - plv.x, dy = p.y - plv.y, dz = p.z - plv.z; const d = dx * dx + dy * dy + dz * dz; if (d < r2) c.push([d, n]); }
+      c.sort((a, b) => a[0] - b[0]); list = c.slice(0, PL_MAX).map(x => x[1]); }
+    if (L === PL[P] && sel && L.NAME[sel] && !list.includes(sel)) list.push(sel);
+    list.sort((a, b) => a - b); const key = list.join(',');
+    if (key === L.plKey) return; L.plKey = key;
+    for (const m of L.PLATES) { L.ROCK.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } L.PLATES.length = 0;
+    if (list.length) { const m = atlasMesh(L, list); L.PLATES.push(m); L.ROCK.add(m); } }
+  async function buildPlates(L) { updatePlates(L, true); }
   // ---------- performance: drop extra lights, small shadow casters ----------
   for (const L of [PL.ig, PL.yt]) { L.RU.frames.castShadow = L.RU.cush.castShadow = false; L.RU.frames.receiveShadow = L.RU.cush.receiveShadow = false; }
   { const kill = []; S.traverse(o => { if (o.isPointLight || o.isSpotLight) kill.push(o); }); kill.forEach(o => o.parent && o.parent.remove(o)); }
   for (const L of [PL.ig, PL.yt]) L.ROCK.traverse(o => { if (o.isMesh && o !== L.RU.frames && o !== L.RU.cush) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.5) o.castShadow = false; } });
+  // ---------- performance: physical (clearcoat) materials -> standard, no full-height warp aura ----------
+  { const cache = new Map(); const KEYS = ['color', 'map', 'roughness', 'metalness', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'side', 'depthWrite', 'alphaTest', 'normalMap', 'bumpMap', 'bumpScale', 'vertexColors', 'envMapIntensity'];
+    const sw = (m) => { if (!m || !m.isMeshPhysicalMaterial) return m; if (cache.has(m)) return cache.get(m); const n = new THREE.MeshStandardMaterial(); for (const k of KEYS) if (m[k] !== undefined && m[k] !== null) n[k] = (m[k].isColor) ? m[k].clone() : m[k];
+      if (m.transmission > 0) { n.transparent = true; n.opacity = Math.min(n.opacity, .35); } cache.set(m, n); return n; };
+    S.traverse(o => { if (o.isMesh && !o.isInstancedMesh || (o.isInstancedMesh)) o.material = Array.isArray(o.material) ? o.material.map(sw) : sw(o.material); }); }
+  OMNI.aura.visible = false;
   // highlight marker
   const MK = new THREE.Group(); ROCK.add(MK); MK.visible = false;
   const ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: .9, depthWrite: false }); const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; MK.add(ring);
@@ -373,21 +392,21 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
   const lv = new THREE.Vector3();
   function lod(t) { if ((lod.n = (lod.n || 0) + 1) % 4) return;
-    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, 60, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 95; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
+    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, 60, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
     for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    { SONIC.tick(t); TELE.userData.fx(.35, 0, 0, t); if (((t * 10) | 0) !== loop.g2) { loop.g2 = (t * 10) | 0; TELE.userData.tick(t, 1); } OMNI.set(1, 1, t); if (((t * 10) | 0) !== loop.g) { loop.g = (t * 10) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    { const _q = ((t * 15) | 0) !== loop.q; loop.q = (t * 15) | 0; if (_q) { SONIC.tick(t); TELE.userData.fx(.35, 0, 0, t); } if (((t * 3) | 0) !== loop.g2) { loop.g2 = (t * 3) | 0; TELE.userData.tick(t, 1); } OMNI.set(1, 1, t); const _near = Math.min(cam.position.distanceTo(PL.ig.ROCK.position), cam.position.distanceTo(PL.yt.ROCK.position)) < 140; if (_near && ((t * 4) | 0) !== loop.g) { loop.g = (t * 4) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (_near && ((t * 4) | 0) !== loop.f) { loop.f = (t * 4) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
       const mid = fly.p0.clone().lerp(fly.p1, e); const lift = Math.sin(Math.PI * e) * Math.min(25, fly.p0.distanceTo(fly.p1) * .15); mid.y += lift;
       cam.position.copy(mid); controls.target.copy(fly.g0.clone().lerp(fly.g1, e));
       if (k >= 1) { mode = fly.after || 'free'; fly = null; controls.enabled = true; } }
-    wasd(); controls.update(); R.render(S, cam);
+    wasd(); controls.update(); updatePlates(PL[P]); R.render(S, cam);
     if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x + ROCK.position.x, pp.y + 16.4 + 2.3, pp.z + ROCK.position.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
