@@ -107,7 +107,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   // upgrades (Instagram rocket: all built; YouTube rocket starts clean)
   let IGF, SEC, BOOST, FLAPS, SHIELD, HUB, FOOD, GAR, ARC, CIN, DON, SOLAR, TUR, GEAR, LOUNGE, MC, POD, MED, NAV, YB, YF, DEF = () => {};
   // YouTube rocket right next to the Instagram one
-  const YTX = 105; const ROCK_YT = Z.makeRocket(); ROCK_YT.position.set(YTX, 16.4, 0); ROCK_YT.userData.heroes.forEach(h => h.visible = false); S.add(ROCK_YT);
+  const YTX = 105, YT_ALT = 620; const ROCK_YT = Z.makeRocket(); ROCK_YT.position.set(YTX, 16.4 + YT_ALT, 0); ROCK_YT.userData.heroes.forEach(h => h.visible = false); S.add(ROCK_YT);
   { const M2 = Z.makeMount(); M2.position.set(YTX, 0, 0); S.add(M2); const ct = MD.M.concrete.map.clone(); ct.needsUpdate = true; ct.repeat.set(8, 8);
     const p2 = new THREE.Mesh(new THREE.BoxGeometry(84, .8, 84), new THREE.MeshStandardMaterial({ map: ct, color: 0x9a948a, roughness: .9 })); p2.position.set(YTX, .15, 0); p2.receiveShadow = true; S.add(p2);
     const T2 = MD.makeTower({ H: 104 }); T2.position.set(YTX + 8, 0, -30); T2.rotation.y = -Math.PI / 2; T2.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); S.add(T2);
@@ -163,7 +163,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   L5.addLivery(ROCK_IG, 'ig', { letters: false }); { const bb = L5.padBillboard('ig'); bb.position.set(-8, .55, 47); S.add(bb); }
   L5.addLivery(ROCK_YT, 'yt', { letters: true }); { const bb = L5.padBillboard('yt'); bb.position.set(YTX, .55, 45); S.add(bb); }
   ROCK_YT.userData.plume.userData.set(0, 0);
-  const LAB = {}; for (const [k, x] of [['ig', 0], ['yt', YTX]]) { const d = DAT[k], f = d.seats.filter(e => e[1] || e[3]).length; LAB[k] = L5.labelSprite(k, f.toLocaleString() + ' / 5,000 SEATS · ' + d.fuel.toLocaleString() + ' L', 1.4); LAB[k].position.set(x, 128, 0); S.add(LAB[k]); LAB[k].visible = k !== P; }
+  const LAB = {}; for (const [k, x] of [['ig', 0], ['yt', YTX]]) { const d = DAT[k], f = d.seats.filter(e => e[1] || e[3]).length; LAB[k] = L5.labelSprite(k, k === 'yt' ? 'FULL · ON THE WAY TO THE MOON 🚀' : f.toLocaleString() + ' / 5,000 SEATS · ' + d.fuel.toLocaleString() + ' L', 1.4); LAB[k].position.set(x, 128 + (k === 'yt' ? YT_ALT : 0), 0); S.add(LAB[k]); LAB[k].visible = k !== P; }
   S.add(new THREE.AmbientLight(0xfff0e0, .35));
   const moonT = Z.moonTex(); const MOON = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.MeshStandardMaterial({ map: moonT, emissive: 0xffffff, emissiveMap: moonT, emissiveIntensity: .45, roughness: 1, fog: false }));
   MOON.position.set(2600, 5200, -7400); S.add(MOON);
@@ -230,6 +230,13 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       if (m.transmission > 0) { n.transparent = true; n.opacity = Math.min(n.opacity, .35); } cache.set(m, n); return n; };
     S.traverse(o => { if (o.isMesh && !o.isInstancedMesh || (o.isInstancedMesh)) o.material = Array.isArray(o.material) ? o.material.map(sw) : sw(o.material); }); }
   OMNI.aura.visible = false;
+  // ---------- YouTube rocket is flying to the Moon: engine plumes + contrail ----------
+  const YVP = []; { const U = ROCK_YT.userData; const add = (old, r, len) => { const p = K10.makeVPlume(r, len); p.position.copy(old.position); old.parent.add(p); YVP.push(p); };
+    add(U.plume, Z.RR * .78, 85); YB.forEach(g => add(g.userData.b.userData.plume, 1.7, 32)); SONIC.list.forEach(g => add(g.userData.b.userData.PL, 2.3, 38)); }
+  { const c = document.createElement('canvas'); c.width = 64; c.height = 512; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, 'rgba(255,255,255,.0)'); gr.addColorStop(.06, 'rgba(255,250,240,.75)'); gr.addColorStop(.5, 'rgba(240,236,228,.45)'); gr.addColorStop(1, 'rgba(230,226,218,.12)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 512);
+    const t = new THREE.CanvasTexture(c); const H = YT_ALT - 60; const trail = new THREE.Mesh(new THREE.CylinderGeometry(7, 34, H, 32, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+    trail.position.set(YTX, H / 2 + 2, 0); S.add(trail); }
+  // highlight marker
   // highlight marker
   const MK = new THREE.Group(); ROCK.add(MK); MK.visible = false;
   const ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: .9, depthWrite: false }); const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; MK.add(ring);
@@ -245,12 +252,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
 
   // ---------- camera tour + fly ----------
   let mode = 'tour', fly = null, sel = null; let T0 = performance.now();
-  const tourPose = (t) => { const a = .35 + t * .06; const oth = PL[OTHER].ROCK.position, ox = ROCK.position.x * .72 + oth.x * .28, oz = ROCK.position.z * .72 + oth.z * .28; return { p: new THREE.Vector3(ox + 175 * Math.sin(a), 50 + 10 * Math.sin(t * .2), oz + 175 * Math.cos(a)), g: new THREE.Vector3(ox, 56, oz) }; };
+  const tourPose = (t) => { const a = .35 + t * .06; const oth = PL[OTHER].ROCK.position, ox = ROCK.position.x * .72 + oth.x * .28, oz = ROCK.position.z * .72 + oth.z * .28; const hy = ROCK.position.y - 16.4; return { p: new THREE.Vector3(ox + 175 * Math.sin(a), hy + 50 + 10 * Math.sin(t * .2), oz + 175 * Math.cos(a)), g: new THREE.Vector3(ox, hy + 56, oz) }; };
   { const p = tourPose(0); cam.position.copy(p.p); controls.target.copy(p.g); }
   controls.addEventListener('start', () => { if (mode === 'tour') mode = 'free'; });
   const ease = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   function flyTo(p, g, dur = 1.8) { fly = { p0: cam.position.clone(), g0: controls.target.clone(), p1: p, g1: g, t0: performance.now(), d: dur * 1000 }; mode = 'fly'; controls.enabled = false; }
-  function seatView(n) { const i = n - 1, s = RU.layout[i]; const [pp] = RU.base[i]; const W = new THREE.Vector3(pp.x + ROCK.position.x, pp.y + 16.4, pp.z + ROCK.position.z); const o = new THREE.Vector3(Math.sin(s.a), 0, Math.cos(s.a));
+  function seatView(n) { const i = n - 1, s = RU.layout[i]; const [pp] = RU.base[i]; const W = new THREE.Vector3(pp.x + ROCK.position.x, pp.y + ROCK.position.y, pp.z + ROCK.position.z); const o = new THREE.Vector3(Math.sin(s.a), 0, Math.cos(s.a));
     const aa = Math.atan2(Math.sin(s.a), Math.cos(s.a)); const inCut = Math.abs(aa) < Z.CUT / 2 - .06 && s.r > 8.5;
     let P, G; if (inCut) { P = W.clone().addScaledVector(o, 4.4).add(new THREE.Vector3(0, 2.6, 0)); G = W.clone().add(new THREE.Vector3(0, 1.1, 0)); }
     else if (s.r > 8.5) { P = W.clone().addScaledVector(o, -1.8).add(new THREE.Vector3(0, 2.5, 0)); G = W.clone().add(new THREE.Vector3(0, .95, 0)); }
@@ -392,7 +399,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
   const lv = new THREE.Vector3();
   function lod(t) { if ((lod.n = (lod.n || 0) + 1) % 4) return;
-    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, 60, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
+    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, s.L.ROCK.position.y + 44, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
     for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
@@ -406,8 +413,8 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
       const mid = fly.p0.clone().lerp(fly.p1, e); const lift = Math.sin(Math.PI * e) * Math.min(25, fly.p0.distanceTo(fly.p1) * .15); mid.y += lift;
       cam.position.copy(mid); controls.target.copy(fly.g0.clone().lerp(fly.g1, e));
       if (k >= 1) { mode = fly.after || 'free'; fly = null; controls.enabled = true; } }
-    wasd(); controls.update(); updatePlates(PL[P]); R.render(S, cam);
-    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x + ROCK.position.x, pp.y + 16.4 + 2.3, pp.z + ROCK.position.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
+    { YVP.forEach((p, i) => p.userData.set(1, t + i * .7, .4)); SUPB.fire(1, t, .4); } wasd(); controls.update(); updatePlates(PL[P]); R.render(S, cam);
+    if (sel && mode !== 'tour') { const [pp] = RU.base[sel - 1]; tmpV.set(pp.x + ROCK.position.x, pp.y + ROCK.position.y + 2.3, pp.z + ROCK.position.z).project(cam); const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05;
       tagEl.classList.toggle('hidden', !vis); tagEl.style.left = ((tmpV.x + 1) / 2 * innerWidth) + 'px'; tagEl.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px'; } else tagEl.classList.add('hidden');
     $('home').classList.toggle('hidden', mode === 'tour' || (fly && fly.after === 'tour'));
     requestAnimationFrame(loop); }
