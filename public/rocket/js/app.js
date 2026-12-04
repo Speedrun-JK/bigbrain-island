@@ -9,6 +9,7 @@ import * as L5 from './models35.js';
 import * as K6 from './models36.js';
 import * as K7 from './models37.js';
 import * as K8 from './models38.js';
+import * as K9 from './models39.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
 const YTURL = 'https://www.youtube.com/@Gemerasy';
@@ -114,6 +115,9 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const NOSE = K7.addNoseCone(ROCK_YT, 0xff0033); NOSE.set(1); const PODS = K7.addEscapePods(ROCK_YT, 0xff0033); PODS.set(1, 0);
   const YHUB = X.makeCaptainHub({ plate: X.captainPlate('@Miner-g6s'), copilot: true, coplate: K4.rolePlate('COPILOT', 'tin_loftagel', '#7fd6ff') }); YHUB.position.y = Z.Y_TOP + 2; ROCK_YT.add(YHUB);
   const DECK = K8.addCrewDeck(ROCK_YT, { names: DAT.yt.seats.filter(s => s[1]).map(s => s[1]), radio: 'PM1124Studios', theta: -1.7 }); DECK.root.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
+  // EP8: YouTube sonic boosters + supply bay, Instagram teleporter
+  const SONIC = K9.addSonicBoosters(ROCK_YT); SONIC.set(1); const SUP = K9.addSupplyBay(ROCK_YT, { angle: -1.75, y: 58, credit: 'SamanthaFedelis-x5y' }); SUP.set(1); SUP.B.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
+  const TELE = K9.makeTeleporter(); TELE.position.set(-26, .55, 32); TELE.rotation.y = .5; S.add(TELE); TELE.userData.set(1); TELE.traverse(o => { if (o.isPointLight) o.intensity = 0; });
   const OMNI = K8.addOmniEngine(ROCK_IG); OMNI.cores.forEach(c => c.lt.parent.remove(c.lt)); OMNI.set(1, 1, 0); if (MOBILE) { OMNI.aura.parent.remove(OMNI.aura); }
   {
   BOOST = X.addBoosters(ROCK), FLAPS = X.addFlaps(ROCK), SHIELD = X.addHeatShield(ROCK);
@@ -286,7 +290,10 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'CREW DECK', icon: '🛋️', by: ['PM1124Studios'], objs: [DECK.root], pin: () => DECK.computer, yt: 1 },
     { name: 'RADIO WORKER', icon: '📻', by: ['PM1124Studios'], objs: [DECK.radio], pin: () => DECK.radio, yt: 1 },
     { name: 'COPILOT', icon: '🧑‍✈️', by: ['tin_loftagel'], objs: [YHUB.userData.copilot], pin: () => YHUB.userData.copilot, yt: 1 },
+    { name: 'SONIC BOOSTERS', icon: '💥', by: ['SamanthaFedelis-x5y'], objs: SONIC.list, pin: () => SONIC.list[0].userData.b, yt: 1 },
+    { name: 'SUPPLY BAY (FOOD · AIR · WATER)', icon: '🥫', by: ['SamanthaFedelis-x5y'], objs: [SUP.B], pin: () => SUP.B, yt: 1 },
   ]; const UPG_IG = [
+    { name: 'TELEPORTER', icon: '🌀', by: ['saravana_sai23_king'], objs: [TELE], pin: () => TELE },
     { name: 'OMNI ENGINE', icon: '♾️', by: ['dingustheidio1'], objs: OMNI.rings, pin: () => OMNI.rings[2] },
     { name: 'MEGA BOOSTERS', icon: '🔥', by: ["terminal_yt_ig", "aron101221", "saksham_das_123", "julian_ch12321", "daivikk._.n", "vihuchamps", "manucimuca", "keerat_ramgarhia_23", "1tz_ay7an", "santhoshjaladharan", "jakubbolcek", "jhaylogoalamud", "mr.kolar_paya_da", "realkreetboy", "+ 11 more"], objs: BOOST, pin: () => BOOST[1] },
     { name: 'FINS', icon: '🪽', by: ["its.miles_02", "hamad.alhersh", "kanaan.sari", "agrawaishaanl908", "vasudev.k.nair", "jihed.b.h_", "ian.conte"], objs: IGF.fins, pin: () => IGF.fins[0] },
@@ -367,7 +374,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
     if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    { OMNI.set(1, 1, t); if (((t * 10) | 0) !== loop.g) { loop.g = (t * 10) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    { SONIC.tick(t); TELE.userData.fx(.35, 0, 0, t); if (((t * 10) | 0) !== loop.g2) { loop.g2 = (t * 10) | 0; TELE.userData.tick(t, 1); } OMNI.set(1, 1, t); if (((t * 10) | 0) !== loop.g) { loop.g = (t * 10) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (((t * 10) | 0) !== loop.f) { loop.f = (t * 10) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);
