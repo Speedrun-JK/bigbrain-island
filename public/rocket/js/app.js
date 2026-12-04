@@ -38,9 +38,10 @@ const canvas = $('c');
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
 let CRASHED = false; try { CRASHED = sessionStorage.getItem('rk_loading') === '1'; sessionStorage.setItem('rk_loading', '1'); } catch (e) {}
 const ULTRA = CRASHED; // last load never finished (tab ran out of memory) -> lightest mode
-const MAXT = ULTRA ? 512 : (MOBILE ? 512 : 1024);
+let HIGH = false; try { HIGH = localStorage.getItem('rk_gfx') === 'high' && !CRASHED; } catch (e) {} // graphics: LOW (default) / HIGH
+const MAXT = ULTRA ? 512 : HIGH ? 4096 : (MOBILE ? 512 : 1024);
 const R = new THREE.WebGLRenderer({ canvas, antialias: !ULTRA, powerPreference: 'high-performance' });
-let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : (MOBILE ? 1.1 : 1.25)); R.setPixelRatio(DPR);
+let DPR = Math.min(window.devicePixelRatio || 1, ULTRA ? 1 : HIGH ? 2 : (MOBILE ? 1.1 : 1.25)); R.setPixelRatio(DPR);
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = !ULTRA; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const cam = new THREE.PerspectiveCamera(45, 1, .5, 40000);
@@ -69,7 +70,7 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   S.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 48, 24), skyMat()));
   { const tmp = new THREE.Scene(); tmp.add(new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), skyMat())); const gl = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); gl.rotation.x = -Math.PI / 2; gl.position.y = -5; tmp.add(gl); S.environment = pm.fromScene(tmp, .04).texture; }
   S.fog = new THREE.Fog(0xd9c7a8, 700, 7000);
-  const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
+  const sun = new THREE.DirectionalLight(0xffd2a8, 4.2); sun.position.copy(sunDir).multiplyScalar(400); sun.castShadow = true; sun.shadow.mapSize.set(HIGH ? 4096 : MOBILE ? 1024 : 2048, HIGH ? 4096 : MOBILE ? 1024 : 2048);
   { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 130; c.bottom = -20; c.near = 10; c.far = 1200; } sun.shadow.bias = -.0006; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; sun.shadow.normalBias = .06; S.add(sun, sun.target);
   S.add(new THREE.HemisphereLight(0x9fb4e0, 0x6e6a48, 1.05));
   { K6.addGround(S, [[-8, -4], [105, 0]], MOBILE ? { tex: 512, blades: 7000, seg: 90, trees: 140 } : { seg: 150, trees: 260 });
@@ -212,24 +213,27 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     if (!L.named) L.named = Object.keys(L.NAME).map(Number);
     L.ROCK.updateMatrixWorld(); plv.copy(cam.position); L.ROCK.worldToLocal(plv);
     let list = [];
-    if (Math.hypot(plv.x, plv.z) < 34) { const r2 = PL_R * PL_R; const c = []; for (const n of L.named) { const p = L.RU.base[n - 1][0]; const dx = p.x - plv.x, dy = p.y - plv.y, dz = p.z - plv.z; const d = dx * dx + dy * dy + dz * dz; if (d < r2) c.push([d, n]); }
+    if (HIGH) list = L.named.slice(); else if (Math.hypot(plv.x, plv.z) < 34) { const r2 = PL_R * PL_R; const c = []; for (const n of L.named) { const p = L.RU.base[n - 1][0]; const dx = p.x - plv.x, dy = p.y - plv.y, dz = p.z - plv.z; const d = dx * dx + dy * dy + dz * dz; if (d < r2) c.push([d, n]); }
       c.sort((a, b) => a[0] - b[0]); list = c.slice(0, PL_MAX).map(x => x[1]); }
     if (L === PL[P] && sel && L.NAME[sel] && !list.includes(sel)) list.push(sel);
     list.sort((a, b) => a - b); const key = list.join(',');
     if (key === L.plKey) return; L.plKey = key;
     for (const m of L.PLATES) { L.ROCK.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } L.PLATES.length = 0;
-    if (list.length) { const m = atlasMesh(L, list); L.PLATES.push(m); L.ROCK.add(m); } }
+    for (let i = 0; i < list.length; i += 256) { const m = atlasMesh(L, list.slice(i, i + 256)); L.PLATES.push(m); L.ROCK.add(m); } }
   async function buildPlates(L) { updatePlates(L, true); }
   // ---------- performance: drop extra lights, small shadow casters ----------
   for (const L of [PL.ig, PL.yt]) { L.RU.frames.castShadow = L.RU.cush.castShadow = false; L.RU.frames.receiveShadow = L.RU.cush.receiveShadow = false; }
   { const kill = []; S.traverse(o => { if (o.isPointLight || o.isSpotLight) kill.push(o); }); kill.forEach(o => o.parent && o.parent.remove(o)); }
   for (const L of [PL.ig, PL.yt]) L.ROCK.traverse(o => { if (o.isMesh && o !== L.RU.frames && o !== L.RU.cush) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.5) o.castShadow = false; } });
   // ---------- performance: physical (clearcoat) materials -> standard, no full-height warp aura ----------
-  { const cache = new Map(); const KEYS = ['color', 'map', 'roughness', 'metalness', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'side', 'depthWrite', 'alphaTest', 'normalMap', 'bumpMap', 'bumpScale', 'vertexColors', 'envMapIntensity'];
+  if (!HIGH) { const cache = new Map(); const KEYS = ['color', 'map', 'roughness', 'metalness', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'side', 'depthWrite', 'alphaTest', 'normalMap', 'bumpMap', 'bumpScale', 'vertexColors', 'envMapIntensity'];
     const sw = (m) => { if (!m || !m.isMeshPhysicalMaterial) return m; if (cache.has(m)) return cache.get(m); const n = new THREE.MeshStandardMaterial(); for (const k of KEYS) if (m[k] !== undefined && m[k] !== null) n[k] = (m[k].isColor) ? m[k].clone() : m[k];
       if (m.transmission > 0) { n.transparent = true; n.opacity = Math.min(n.opacity, .35); } cache.set(m, n); return n; };
     S.traverse(o => { if (o.isMesh && !o.isInstancedMesh || (o.isInstancedMesh)) o.material = Array.isArray(o.material) ? o.material.map(sw) : sw(o.material); }); }
   OMNI.aura.visible = false;
+  if (HIGH) { S.add(new THREE.HemisphereLight(0xd6e4ff, 0x5a4634, .4)); R.toneMappingExposure = .9; }
+  { const b = $('gfx'); if (b) { b.querySelector('span').textContent = 'GRAPHICS: ' + (HIGH ? 'HIGH' : 'LOW'); b.classList.toggle('on', HIGH);
+    b.onclick = () => { try { localStorage.setItem('rk_gfx', HIGH ? 'low' : 'high'); } catch (e) {} toast(HIGH ? 'Switching to LOW graphics…' : 'Switching to HIGH graphics (needs a strong phone/PC)…'); setTimeout(() => location.reload(), 600); }; } }
   // ---------- YouTube rocket is flying to the Moon: engine plumes + contrail ----------
   const YVP = []; { const U = ROCK_YT.userData; const add = (old, r, len) => { const p = K10.makeVPlume(r, len); p.position.copy(old.position); old.parent.add(p); YVP.push(p); };
     add(U.plume, Z.RR * .78, 85); YB.forEach(g => add(g.userData.b.userData.plume, 1.7, 32)); SONIC.list.forEach(g => add(g.userData.b.userData.PL, 2.3, 38)); }
@@ -399,14 +403,14 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
   const lv = new THREE.Vector3();
   function lod(t) { if ((lod.n = (lod.n || 0) + 1) % 4) return;
-    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, s.L.ROCK.position.y + 44, s.L.ROCK.position.z); const near = cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
-    for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
+    for (const s of SLOD) { lv.set(s.L.ROCK.position.x, s.L.ROCK.position.y + 44, s.L.ROCK.position.z); const near = HIGH || cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
+    for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = HIGH || d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
   function loop() { const t = clock.getElapsedTime();
-    if (degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
-    { const _q = ((t * 15) | 0) !== loop.q; loop.q = (t * 15) | 0; if (_q) { SONIC.tick(t); TELE.userData.fx(.35, 0, 0, t); } if (((t * 3) | 0) !== loop.g2) { loop.g2 = (t * 3) | 0; TELE.userData.tick(t, 1); } OMNI.set(1, 1, t); const _near = Math.min(cam.position.distanceTo(PL.ig.ROCK.position), cam.position.distanceTo(PL.yt.ROCK.position)) < 140; if (_near && ((t * 4) | 0) !== loop.g) { loop.g = (t * 4) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (_near && ((t * 4) | 0) !== loop.f) { loop.f = (t * 4) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
+    if (!HIGH && degraded < 2 && ++fN === 90) { const ms = (performance.now() - fT) / 90; if (ms > 26) { degraded++; DPR = Math.max(.75, DPR * .75); R.setPixelRatio(DPR); resize(); if (degraded === 2 || ms > 45) { sun.castShadow = false; degraded = 2; } } fN = 0; fT = performance.now(); }
+    { const _q = ((t * 15) | 0) !== loop.q; loop.q = (t * 15) | 0; if (_q) { SONIC.tick(t); TELE.userData.fx(.35, 0, 0, t); } if (((t * 3) | 0) !== loop.g2) { loop.g2 = (t * 3) | 0; TELE.userData.tick(t, 1); } OMNI.set(1, 1, t); const _near = Math.min(cam.position.distanceTo(PL.ig.ROCK.position), cam.position.distanceTo(PL.yt.ROCK.position)) < (HIGH ? 600 : 140); const _hz = HIGH ? 10 : 4; if (_near && ((t * _hz) | 0) !== loop.g) { loop.g = (t * _hz) | 0; DECK.tick(t); } FOOD.pizza.userData.tick(t); FOOD.hotdog.userData.tick(t); DON.userData.tick(t); ARC.gaming.userData.tick && ARC.gaming.userData.tick(t); DEF(t); if (_near && ((t * _hz) | 0) !== loop.f) { loop.f = (t * _hz) | 0; CIN.screenTex.userData.draw(t); LOUNGE.userData.tick(t); MC.tick(t); SEC.tick(t); MED.tick(t); NAV.tick(t); } HUB.userData.tick && HUB.userData.tick(t); } PL.ig.RU.rimLights.emissiveIntensity = PL.yt.RU.rimLights.emissiveIntensity = .6 + .8 * (Math.sin(t * 4) > 0 ? 1 : 0); lod(t); X.M2.greenGlow.emissiveIntensity = 1.2 + .6 * Math.sin(t * 3);
     if (MK.visible) { const k = .5 + .5 * Math.sin(t * 4); if (sel) { RU.cush.setColorAt(sel - 1, GOLD.has(sel) ? cc.setRGB(1, .78 + .17 * k, .2 + .3 * k) : cc.setRGB(1, .5 + .3 * k, .14 + .3 * k)); RU.cush.instanceColor.needsUpdate = true; } ring.scale.setScalar(1 + .25 * k); ringM.opacity = .9 - .5 * k; arrow.position.y = 1.75 + .12 * Math.sin(t * 3); arrow.rotation.y = t * 2; }
     if (mode === 'tour') { const p = tourPose((performance.now() - T0) / 1000); cam.position.lerp(p.p, .02); controls.target.lerp(p.g, .02); }
     if (mode === 'fly' && fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.d); const e = ease(k);

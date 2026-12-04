@@ -178,3 +178,6 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 #plat a[data-p="yt"].on { color: #fff; background: #ff0033; }
 [data-plat="yt"] #barSeats { background: #ff2a3a !important; }
 @media (max-width: 700px), (pointer: coarse) and (max-width: 1000px) { #plat { margin-top: 4px; } #plat a { font-size: 12px; padding: 6px 11px; } }
+
+#gfx { cursor: pointer; margin-left: auto; margin-right: 8px; }
+#gfx.on { border-color: #3dff8a; color: #8affb8; }
