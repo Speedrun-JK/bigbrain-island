@@ -10,6 +10,7 @@ import * as K6 from './models36.js';
 import * as K7 from './models37.js';
 import * as K8 from './models38.js';
 import * as K9 from './models39.js';
+import * as K10 from './models40.js';
 
 const IG = 'https://www.instagram.com/project_rocket_/';
 const YTURL = 'https://www.youtube.com/@Gemerasy';
@@ -117,6 +118,8 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   const DECK = K8.addCrewDeck(ROCK_YT, { names: DAT.yt.seats.filter(s => s[1]).map(s => s[1]), radio: 'PM1124Studios', theta: -1.7 }); DECK.root.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
   // EP8: YouTube sonic boosters + supply bay, Instagram teleporter
   const SONIC = K9.addSonicBoosters(ROCK_YT); SONIC.set(1); const SUP = K9.addSupplyBay(ROCK_YT, { angle: -1.75, y: 58, credit: 'SamanthaFedelis-x5y' }); SUP.set(1); SUP.B.traverse(o => { if (o.isPointLight) o.parent.remove(o); });
+  // EP9: YouTube super booster + XL escape pod, Instagram razor-sharp nose cone
+  const SUPB = K10.addSuperBoosterV2(ROCK_YT, Math.PI); SUPB.set(1); const PODXL = K10.addEscapePodXLV2(ROCK_YT, Math.PI, 62); PODXL.set(1); const NOSE9 = K10.addSharpNoseV2(ROCK_IG); NOSE9.set(1);
   const TELE = K9.makeTeleporter(); TELE.position.set(-26, .55, 32); TELE.rotation.y = .5; S.add(TELE); TELE.userData.set(1); TELE.traverse(o => { if (o.isPointLight) o.intensity = 0; });
   const OMNI = K8.addOmniEngine(ROCK_IG); OMNI.cores.forEach(c => c.lt.parent.remove(c.lt)); OMNI.set(1, 1, 0); if (MOBILE) { OMNI.aura.parent.remove(OMNI.aura); }
   {
@@ -217,9 +220,9 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
 
   // ---------- stats ----------
   function applyStats() { $('stEp').textContent = 'EP. ' + data.episode; $('stSeats').textContent = filled.toLocaleString() + ' / 5,000'; $('barSeats').style.width = (filled / 50) + '%';
-  $('stFuel').textContent = data.fuel.toLocaleString() + ' L'; $('barFuel').style.width = Math.max(1, data.fuel / 384) + '%';
+  $('stFuel').textContent = data.fuel.toLocaleString() + ' L'; $('barFuel').style.width = Math.min(100, Math.max(1, data.fuel / 3840)) + '%';
   } applyStats();
-  for (const L of [PL.ig, PL.yt]) L.RU.setFuel(Math.max(.0006, L.data.fuel / 38400));
+  for (const L of [PL.ig, PL.yt]) L.RU.setFuel(Math.min(1, Math.max(.0006, L.data.fuel / 384000)));
 
   // ---------- camera tour + fly ----------
   let mode = 'tour', fly = null, sel = null; let T0 = performance.now();
@@ -290,9 +293,12 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
     { name: 'CREW DECK', icon: '🛋️', by: ['PM1124Studios'], objs: [DECK.root], pin: () => DECK.computer, yt: 1 },
     { name: 'RADIO WORKER', icon: '📻', by: ['PM1124Studios'], objs: [DECK.radio], pin: () => DECK.radio, yt: 1 },
     { name: 'COPILOT', icon: '🧑‍✈️', by: ['tin_loftagel'], objs: [YHUB.userData.copilot], pin: () => YHUB.userData.copilot, yt: 1 },
+    { name: 'SUPER BOOSTER', icon: '🚀', by: ['iks_kir'], objs: [SUPB.B], pin: () => SUPB.B, yt: 1 },
+    { name: 'ESCAPE POD XL', icon: '🛟', by: ['iks_kir'], objs: [PODXL.P], pin: () => PODXL.P, yt: 1 },
     { name: 'SONIC BOOSTERS', icon: '💥', by: ['SamanthaFedelis-x5y'], objs: SONIC.list, pin: () => SONIC.list[0].userData.b, yt: 1 },
     { name: 'SUPPLY BAY (FOOD · AIR · WATER)', icon: '🥫', by: ['SamanthaFedelis-x5y'], objs: [SUP.B], pin: () => SUP.B, yt: 1 },
   ]; const UPG_IG = [
+    { name: 'RAZOR-SHARP NOSE CONE', icon: '🔺', by: ['veo_fdx.44'], objs: [NOSE9.G], pin: () => NOSE9.G },
     { name: 'TELEPORTER', icon: '🌀', by: ['saravana_sai23_king'], objs: [TELE], pin: () => TELE },
     { name: 'OMNI ENGINE', icon: '♾️', by: ['dingustheidio1'], objs: OMNI.rings, pin: () => OMNI.rings[2] },
     { name: 'MEGA BOOSTERS', icon: '🔥', by: ["terminal_yt_ig", "aron101221", "saksham_das_123", "julian_ch12321", "daivikk._.n", "vihuchamps", "manucimuca", "keerat_ramgarhia_23", "1tz_ay7an", "santhoshjaladharan", "jakubbolcek", "jhaylogoalamud", "mr.kolar_paya_da", "realkreetboy", "+ 11 more"], objs: BOOST, pin: () => BOOST[1] },
