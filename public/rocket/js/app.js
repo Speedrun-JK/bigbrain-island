@@ -403,11 +403,11 @@ const controls = new OrbitControls(cam, canvas); controls.enableDamping = true; 
   // ---------- LOD: low-poly seats from far away, hide small interior rooms when far ----------
   const SLOD = [PL.ig, PL.yt].map(L => { const mk = (m) => { const hi = m.geometry; hi.computeBoundingBox(); const b = hi.boundingBox, sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()); return { m, hi, lo: new THREE.BoxGeometry(sz.x, sz.y, sz.z).translate(c.x, c.y, c.z) }; };
     return { L, parts: [mk(L.RU.frames), mk(L.RU.cush)], near: true }; });
-  const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
+  S.updateMatrixWorld(true); const GL = []; for (const L of [PL.ig, PL.yt]) L.ROCK.children.forEach(g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); if (n < 12) return; const b = new THREE.Box3().setFromObject(g); const sp = b.getBoundingSphere(new THREE.Sphere()); GL.push({ g, sp }); });
   const lv = new THREE.Vector3();
   function lod(t) { if ((lod.n = (lod.n || 0) + 1) % 4) return;
     for (const s of SLOD) { lv.set(s.L.ROCK.position.x, s.L.ROCK.position.y + 44, s.L.ROCK.position.z); const near = HIGH || cam.position.distanceTo(lv) < 130; if (near !== s.near) { s.near = near; s.parts.forEach(p => { p.m.geometry = near ? p.hi : p.lo; }); s.parts[0].m.visible = near; } }
-    for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = HIGH || d < o.sp.radius * 2.2 || o.sp.radius / d > .07; } }
+    for (const o of GL) { const d = cam.position.distanceTo(o.sp.center); o.g.visible = HIGH || d < o.sp.radius * 2.2 || o.sp.radius / d > .03; } }
   // ---------- loop ----------
   const tagEl = $('tag'), tmpV = new THREE.Vector3(); const clock = new THREE.Clock();
   let fN = 0, fT = performance.now(), degraded = 0;
